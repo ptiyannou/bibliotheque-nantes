@@ -26,6 +26,18 @@ void main() {
     expect(m.coverUrl, 'https://covers.example/m.jpg');
   });
 
+  test('le champ type « loans » n\'est pas un type de document', () {
+    const body = '''
+{"items": [
+  {"type": "loans", "data": {"title": "Astérix", "returnDate": "30/11/2026"}},
+  {"type": "loans", "data": {"title": "Dune", "returnDate": "01/12/2026",
+   "materialType": "Livre"}}
+]}''';
+    final loans = parsePortalLoans(body);
+    expect(loans.first.documentType, isNull);
+    expect(loans.last.documentType, 'Livre');
+  });
+
   test('une liste vide veut dire aucun prêt', () {
     expect(parsePortalLoans('{"d":{"items":[],"totalCount":0}}'), isEmpty);
   });
