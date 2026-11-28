@@ -50,7 +50,7 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
   Widget build(BuildContext context) {
     final account = widget.account;
     final format = account.barcodeFormat;
-    final encodable = format.canEncode(account.cardNumber);
+    final encodable = format.canEncode(account.barcodeData);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -73,7 +73,7 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
                     aspectRatio: 2.4,
                     child: BarcodeWidget(
                       barcode: format.barcode,
-                      data: account.cardNumber,
+                      data: account.barcodeData,
                       drawText: false,
                       color: Colors.black,
                       backgroundColor: Colors.white,
@@ -90,7 +90,7 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
                   ),
                 const SizedBox(height: 24),
                 SelectableText(
-                  _spaced(account.cardNumber),
+                  _spaced(account.barcodeData),
                   style: const TextStyle(
                     color: Colors.black,
                     fontSize: 28,
@@ -111,7 +111,7 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
     );
   }
 
-  /// 1234567890 -> « 1234 5678 90 », plus lisible à recopier.
+  /// 00001234567890 -> « 0000 1234 5678 90 », plus lisible à recopier.
   static String _spaced(String number) {
     final buf = StringBuffer();
     for (var i = 0; i < number.length; i++) {

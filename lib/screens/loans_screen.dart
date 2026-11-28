@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -92,27 +93,52 @@ class _LoanTile extends StatelessWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(loan.title, style: theme.textTheme.titleMedium),
-            if (subtitle.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(subtitle, style: theme.textTheme.bodyMedium),
+            if (loan.coverUrl != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: Image.network(
+                  loan.coverUrl!,
+                  width: 56,
+                  height: 80,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox(width: 56),
+                ),
+              ),
+              const SizedBox(width: 12),
             ],
-            if (loan.branch != null) ...[
-              const SizedBox(height: 2),
-              Text(loan.branch!, style: theme.textTheme.bodySmall),
-            ],
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                DueLabel(dueDate: loan.dueDate),
-                if (loan.renewable)
-                  Text('Prolongeable', style: theme.textTheme.bodySmall),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(loan.title, style: theme.textTheme.titleMedium),
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: theme.textTheme.bodyMedium),
+                  ],
+                  if (loan.branch != null) ...[
+                    const SizedBox(height: 2),
+                    Text(loan.branch!, style: theme.textTheme.bodySmall),
+                  ],
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      DueLabel(dueDate: loan.dueDate),
+                      if (loan.loanDate != null)
+                        Text(
+                          'Emprunté le ${DateFormat('d MMM', 'fr_FR').format(loan.loanDate!)}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      if (loan.renewable)
+                        Text('Prolongeable', style: theme.textTheme.bodySmall),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),

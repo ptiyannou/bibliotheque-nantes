@@ -117,7 +117,8 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
   Widget build(BuildContext context) {
     final number = normalizeCardNumber(_card.text);
     final preview =
-        validateCardNumber(number) == null && _format.canEncode(number);
+        validateCardNumber(number) == null &&
+        _format.canEncode(LibraryAccount.barcodeDataFor(number));
 
     return Scaffold(
       appBar: AppBar(
@@ -201,8 +202,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
               initialValue: _format,
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
-                helperText:
-                    'À changer seulement si la douchette ne lit pas le code',
+                helperText: 'Code 128 confirmé ; à changer seulement si la douchette ne lit pas le code',
               ),
               items: [
                 for (final f in CardBarcodeFormat.values)
@@ -218,7 +218,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                 height: 100,
                 child: BarcodeWidget(
                   barcode: _format.barcode,
-                  data: number,
+                  data: LibraryAccount.barcodeDataFor(number),
                   color: Colors.black,
                   style: const TextStyle(color: Colors.black),
                 ),

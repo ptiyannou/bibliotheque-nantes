@@ -2,13 +2,10 @@ import 'package:barcode_widget/barcode_widget.dart';
 
 /// Symbologies proposées pour afficher le code-barres d'une carte.
 ///
-/// HYPOTHÈSE À VÉRIFIER : on ne connaît pas encore la symbologie exacte
-/// imprimée sur les cartes de la bibliothèque municipale de Nantes. Le
-/// Code 128 est le choix par défaut car il encode n'importe quel numéro et
-/// est lu par quasiment tous les lecteurs de comptoir. Si la douchette ne
-/// lit pas le code, l'utilisateur peut changer de format dans la fiche du
-/// compte. Une fois la vraie symbologie confirmée, mettre à jour
-/// [defaultFormat].
+/// CONFIRMÉ (page « Mon compte » du portail, novembre 2026) : la carte
+/// porte un Code 128 de 14 chiffres, « 0000 » suivi des 10 chiffres du
+/// numéro de carte (voir [LibraryAccount.barcodeData]). Les autres formats
+/// restent proposés en secours, au cas où une ancienne carte diffère.
 enum CardBarcodeFormat {
   code128('Code 128'),
   code39('Code 39'),

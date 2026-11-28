@@ -45,21 +45,22 @@ void main() {
     expect(controller.accounts, hasLength(1));
   });
 
-  testWidgets('le code-barres plein écran encode le numéro de carte', (
-    tester,
-  ) async {
-    const account = LibraryAccount(
-      id: '1',
-      holderName: 'Tom',
-      cardNumber: '1234567890',
-    );
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: BarcodeScreen(account: account, controlBrightness: false),
-      ),
-    );
-    final widget = tester.widget<BarcodeWidget>(find.byType(BarcodeWidget));
-    expect(String.fromCharCodes(widget.data), '1234567890');
-    expect(find.text('1234 5678 90'), findsOneWidget);
-  });
+  testWidgets(
+    'le code-barres plein écran encode « 0000 » + le numéro de carte',
+    (tester) async {
+      const account = LibraryAccount(
+        id: '1',
+        holderName: 'Tom',
+        cardNumber: '1234567890',
+      );
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: BarcodeScreen(account: account, controlBrightness: false),
+        ),
+      );
+      final widget = tester.widget<BarcodeWidget>(find.byType(BarcodeWidget));
+      expect(String.fromCharCodes(widget.data), '00001234567890');
+      expect(find.text('0000 1234 5678 90'), findsOneWidget);
+    },
+  );
 }

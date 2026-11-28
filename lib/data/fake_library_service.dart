@@ -67,6 +67,11 @@ class FakeLibraryService implements LibraryService {
           documentType: type,
           branch: _branches[rng.nextInt(_branches.length)],
           // de 3 jours de retard à 4 semaines d'avance
+          loanDate: DateTime(
+            today.year,
+            today.month,
+            today.day,
+          ).subtract(Duration(days: 7 + rng.nextInt(14))),
           dueDate: DateTime(
             today.year,
             today.month,

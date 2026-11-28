@@ -2,6 +2,7 @@ import 'package:bibliotheque_nantes/data/account_repository.dart';
 import 'package:bibliotheque_nantes/data/fake_library_service.dart';
 import 'package:bibliotheque_nantes/data/library_service.dart';
 import 'package:bibliotheque_nantes/models/barcode_format.dart';
+import 'package:bibliotheque_nantes/models/library_account.dart';
 import 'package:bibliotheque_nantes/state/accounts_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -116,6 +117,13 @@ void main() {
     expect(CardBarcodeFormat.codabar.canEncode('1234567890'), isTrue);
     // EAN-13 exige 12 ou 13 chiffres : un numéro à 10 chiffres ne passe pas.
     expect(CardBarcodeFormat.ean13.canEncode('1234567890'), isFalse);
+    expect(
+      CardBarcodeFormat.code128.canEncode(
+        LibraryAccount.barcodeDataFor('1234567890'),
+      ),
+      isTrue,
+    );
+    expect(LibraryAccount.barcodeDataFor('1234567890'), '00001234567890');
     expect(CardBarcodeFormat.fromName('inconnu'), CardBarcodeFormat.code128);
   });
 

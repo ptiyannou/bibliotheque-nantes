@@ -17,6 +17,9 @@ class LibraryCredentials {
 /// bibliothèque municipale de Nantes tourne sur Portfolio 8 (InMédia). Il
 /// n'existe pas d'API publique, seulement une API interne protégée contre
 /// l'automatisation. L'identifiant est le numéro de carte à 10 chiffres.
+/// Les prêts sont servis par un appel « accountPage?type=loans » (titre,
+/// auteur, dates de prêt et de retour, prolongeable, médiathèque,
+/// couverture), une session par carte : c'est ce que [Loan] reprend.
 /// Tant qu'un accès légitime n'est pas confirmé, l'appli utilise
 /// [FakeLibraryService]. Une implémentation réelle devra :
 ///  - se connecter avec le numéro de carte et le mot de passe ;

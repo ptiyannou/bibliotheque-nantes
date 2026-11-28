@@ -7,6 +7,8 @@ class Loan {
     this.documentType,
     this.branch,
     this.renewable = false,
+    this.loanDate,
+    this.coverUrl,
   });
 
   final String title;
@@ -17,6 +19,12 @@ class Loan {
 
   /// Bibliothèque où le document a été emprunté (ex. « Médiathèque Jacques Demy »).
   final String? branch;
+
+  /// Date de l'emprunt.
+  final DateTime? loanDate;
+
+  /// Adresse de l'image de couverture, si le portail en fournit une.
+  final String? coverUrl;
 
   /// Date de retour prévue.
   final DateTime dueDate;
