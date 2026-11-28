@@ -12,6 +12,8 @@ bibliothèque municipale de Nantes.
 - **Plusieurs cartes** : prénom, numéro de carte (10 chiffres) et mot de passe.
   Tout est enregistré dans le stockage sécurisé du téléphone (Trousseau iOS,
   Keystore Android) ; le mot de passe est stocké à part, sous sa propre clé.
+- **Emprunts réels** lus sur le site de la bibliothèque (voir plus bas), gardés
+  sur le téléphone pour être consultés hors connexion.
 - **Emprunts en cours** par carte : titre, auteur, type, bibliothèque, date de
   retour avec alerte (retard, à rendre aujourd'hui, dans 3 jours…). Résumé sur
   l'écran d'accueil, tirer pour rafraîchir.
@@ -22,9 +24,24 @@ bibliothèque municipale de Nantes.
 
 | Sujet | Hypothèse actuelle | Où la changer |
 |---|---|---|
-| Connexion au portail | Le compte lecteur tourne sur Portfolio 8 (InMédia), sans API publique. Les prêts viennent d'un appel `accountPage?type=loans`, une session par carte. **Les emprunts affichés sont fictifs** (`FakeLibraryService`). | `lib/main.dart`, `lib/data/library_service.dart` |
+| Connexion au portail | Portfolio 8 (InMédia), sans API publique. Lecture via le vrai site dans un navigateur intégré (`PortalLibraryService`). Sélecteurs utilisés : `#loginField`, `#passwordField`, bouton « Connexion », page `/account/loans`. À ajuster si le site change. | `lib/data/portal/` |
 | Format du code-barres | **Vérifié sur deux vraies cartes** : ITF (Interleaved 2 of 5) des 10 chiffres, sans chiffre de contrôle. C'est le format par défaut. Le Code 128 du site web (« 0000 » + 10 chiffres) est proposé en option, avec Code 39 et Codabar en secours. | `lib/models/barcode_format.dart` |
 | Numéro de carte | 10 chiffres. | `validateCardNumber` dans `lib/state/accounts_controller.dart` |
+
+## Mise à jour des emprunts
+
+L'appli ne contacte jamais l'API interne du portail elle-même : elle ouvre
+la vraie page « Mon compte » dans une feuille visible, la remplit avec le
+numéro de carte et le mot de passe enregistrés (comme un gestionnaire de mots
+de passe), puis lit la réponse que le site reçoit pour afficher les prêts.
+Les protections du site (empreinte, reCAPTCHA) sont produites par le site
+lui-même ; si une vérification apparaît, on la fait dans la feuille.
+
+- Bouton ⟳ sur l'accueil : met à jour toutes les cartes, une par une.
+- Bouton ⟳ sur la fiche d'une carte : met à jour cette carte.
+- Pas de mise à jour automatique au démarrage ni en tâche de fond.
+
+Version de démo, avec des emprunts fictifs : `flutter run --dart-define=DEMO=true`.
 
 Mots de passe spéciaux de la démo : `erreur` simule des identifiants refusés,
 `horsligne` simule un portail injoignable.

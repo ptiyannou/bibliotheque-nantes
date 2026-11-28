@@ -16,7 +16,10 @@ class LoansIdle extends LoansState {
 }
 
 class LoansLoading extends LoansState {
-  const LoansLoading();
+  const LoansLoading([this.previous]);
+
+  /// Emprunts déjà connus, affichés pendant la mise à jour.
+  final LoansLoaded? previous;
 }
 
 class LoansLoaded extends LoansState {
@@ -26,9 +29,26 @@ class LoansLoaded extends LoansState {
 }
 
 class LoansError extends LoansState {
-  const LoansError(this.message, {this.invalidCredentials = false});
+  const LoansError(
+    this.message, {
+    this.invalidCredentials = false,
+    this.previous,
+  });
   final String message;
   final bool invalidCredentials;
+
+  /// Derniers emprunts connus, toujours affichés malgré l'erreur.
+  final LoansLoaded? previous;
+}
+
+extension LoansStateX on LoansState {
+  /// Les emprunts à afficher, même pendant un chargement ou après une erreur.
+  LoansLoaded? get latest => switch (this) {
+    LoansLoaded l => l,
+    LoansLoading(:final previous) => previous,
+    LoansError(:final previous) => previous,
+    LoansIdle() => null,
+  };
 }
 
 /// Gère la liste des comptes de la famille et leurs emprunts.
@@ -52,6 +72,12 @@ class AccountsController extends ChangeNotifier {
   List<LibraryAccount> get accounts => List.unmodifiable(_accounts);
   bool get isLoaded => _loaded;
 
+  /// Vrai pendant « Tout mettre à jour ».
+  bool get isRefreshingAll => _refreshingAll;
+  bool _refreshingAll = false;
+
+  bool get refreshesOnLaunch => _service.refreshesOnLaunch;
+
   LoansState loansOf(String accountId) =>
       _loans[accountId] ?? const LoansIdle();
 
@@ -64,6 +90,10 @@ class AccountsController extends ChangeNotifier {
 
   Future<void> load() async {
     _accounts = await _repository.loadAccounts();
+    for (final a in _accounts) {
+      final cached = await _repository.readCachedLoans(a.id);
+      if (cached != null) _loans[a.id] = LoansLoaded(cached.$1, cached.$2);
+    }
     _loaded = true;
     notifyListeners();
   }
@@ -127,7 +157,8 @@ class AccountsController extends ChangeNotifier {
   Future<void> refreshLoans(String accountId) async {
     final account = byId(accountId);
     if (account == null) return;
-    _loans[accountId] = const LoansLoading();
+    final previous = loansOf(accountId).latest;
+    _loans[accountId] = LoansLoading(previous);
     notifyListeners();
     try {
       final password = await _repository.readPassword(accountId);
@@ -135,21 +166,41 @@ class AccountsController extends ChangeNotifier {
       final loans = await _service.fetchLoans(
         LibraryCredentials(cardNumber: account.cardNumber, password: password),
       );
-      _loans[accountId] = LoansLoaded(loans, DateTime.now());
+      final now = DateTime.now();
+      _loans[accountId] = LoansLoaded(loans, now);
+      await _repository.writeCachedLoans(accountId, loans, now);
     } on InvalidCredentialsException catch (e) {
-      _loans[accountId] = LoansError(e.toString(), invalidCredentials: true);
+      _loans[accountId] = LoansError(
+        e.toString(),
+        invalidCredentials: true,
+        previous: previous,
+      );
     } on LibraryUnavailableException catch (e) {
-      _loans[accountId] = LoansError(e.toString());
+      _loans[accountId] = LoansError(e.toString(), previous: previous);
     } catch (_) {
-      _loans[accountId] = const LoansError(
+      _loans[accountId] = LoansError(
         'Impossible de récupérer les emprunts.',
+        previous: previous,
       );
     }
     if (byId(accountId) != null) notifyListeners();
   }
 
-  Future<void> refreshAll() =>
-      Future.wait([for (final a in _accounts) refreshLoans(a.id)]);
+  /// Met à jour les cartes une par une (le portail ne gère qu'une
+  /// connexion à la fois).
+  Future<void> refreshAll() async {
+    if (_refreshingAll) return;
+    _refreshingAll = true;
+    notifyListeners();
+    try {
+      for (final a in [..._accounts]) {
+        await refreshLoans(a.id);
+      }
+    } finally {
+      _refreshingAll = false;
+      notifyListeners();
+    }
+  }
 }
 
 /// Retire espaces et tirets d'un numéro de carte saisi.

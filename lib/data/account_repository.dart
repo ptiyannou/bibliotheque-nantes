@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../models/library_account.dart';
+import '../models/loan.dart';
 
 /// Petit stockage clé/valeur, pour pouvoir remplacer le stockage sécurisé
 /// par une version en mémoire dans les tests.
@@ -63,6 +64,7 @@ class AccountRepository {
 
   static const _accountsKey = 'accounts.v1';
   static String _passwordKey(String id) => 'password.$id';
+  static String _loansKey(String id) => 'loans.$id';
 
   Future<List<LibraryAccount>> loadAccounts() async {
     final raw = await _store.read(_accountsKey);
@@ -87,6 +89,40 @@ class AccountRepository {
   Future<void> writePassword(String accountId, String password) =>
       _store.write(_passwordKey(accountId), password);
 
-  Future<void> deletePassword(String accountId) =>
-      _store.delete(_passwordKey(accountId));
+  Future<void> deletePassword(String accountId) async {
+    await _store.delete(_passwordKey(accountId));
+    await _store.delete(_loansKey(accountId));
+  }
+
+  /// Derniers emprunts récupérés, pour les afficher hors connexion.
+  Future<(List<Loan>, DateTime)?> readCachedLoans(String accountId) async {
+    final raw = await _store.read(_loansKey(accountId));
+    if (raw == null) return null;
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return (
+        [
+          for (final l in json['loans'] as List<dynamic>)
+            Loan.fromJson(l as Map<String, dynamic>),
+        ],
+        DateTime.parse(json['fetchedAt'] as String),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writeCachedLoans(
+    String accountId,
+    List<Loan> loans,
+    DateTime fetchedAt,
+  ) {
+    return _store.write(
+      _loansKey(accountId),
+      jsonEncode({
+        'fetchedAt': fetchedAt.toIso8601String(),
+        'loans': [for (final l in loans) l.toJson()],
+      }),
+    );
+  }
 }
