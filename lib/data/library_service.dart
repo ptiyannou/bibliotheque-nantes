@@ -20,13 +20,17 @@ class LibraryCredentials {
 /// Les prêts sont servis par un appel « accountPage?type=loans » (titre,
 /// auteur, dates de prêt et de retour, prolongeable, médiathèque,
 /// couverture), une session par carte : c'est ce que [Loan] reprend.
-/// Tant qu'un accès légitime n'est pas confirmé, l'appli utilise
-/// [FakeLibraryService]. Une implémentation réelle devra :
+/// L'appli lit donc les prêts via le vrai site (PortalLibraryService) ;
+/// FakeLibraryService sert à la démo et aux tests. Une implémentation doit :
 ///  - se connecter avec le numéro de carte et le mot de passe ;
 ///  - lever [InvalidCredentialsException] si les identifiants sont refusés ;
 ///  - lever [LibraryUnavailableException] en cas de problème réseau/portail ;
 ///  - renvoyer la liste des emprunts en cours.
 abstract interface class LibraryService {
+  /// Vrai si l'appli peut rafraîchir toute seule au démarrage. Faux pour le
+  /// vrai portail : la mise à jour ne se fait que quand on la demande.
+  bool get refreshesOnLaunch;
+
   /// Vérifie que les identifiants sont acceptés par le portail.
   Future<void> checkCredentials(LibraryCredentials credentials);
 
@@ -50,5 +54,8 @@ class LibraryUnavailableException implements Exception {
 
   @override
   String toString() =>
-      'Le portail de la bibliothèque est injoignable pour le moment.';
+      details != null && details!.startsWith('prêts illisibles')
+      ? 'Le site a répondu, mais l\'appli n\'a pas su lire les prêts '
+            '($details).'
+      : 'Le portail de la bibliothèque est injoignable pour le moment.';
 }

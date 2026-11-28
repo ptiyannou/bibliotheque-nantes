@@ -41,4 +41,28 @@ class Loan {
   }
 
   bool isOverdue(DateTime today) => daysLeft(today) < 0;
+
+  Map<String, dynamic> toJson() => {
+    'title': title,
+    'author': author,
+    'documentType': documentType,
+    'branch': branch,
+    'loanDate': loanDate?.toIso8601String(),
+    'dueDate': dueDate.toIso8601String(),
+    'renewable': renewable,
+    'coverUrl': coverUrl,
+  };
+
+  factory Loan.fromJson(Map<String, dynamic> json) => Loan(
+    title: json['title'] as String,
+    author: json['author'] as String?,
+    documentType: json['documentType'] as String?,
+    branch: json['branch'] as String?,
+    loanDate: json['loanDate'] == null
+        ? null
+        : DateTime.parse(json['loanDate'] as String),
+    dueDate: DateTime.parse(json['dueDate'] as String),
+    renewable: json['renewable'] as bool? ?? false,
+    coverUrl: json['coverUrl'] as String?,
+  );
 }

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/loan.dart';
 import '../state/accounts_controller.dart';
 import '../widgets/due_label.dart';
+import '../widgets/fetched_at.dart';
 import 'account_form_screen.dart';
 import 'barcode_screen.dart';
 
@@ -29,6 +30,13 @@ class LoansScreen extends StatelessWidget {
         title: Text(account.holderName),
         actions: [
           IconButton(
+            tooltip: 'Mettre à jour',
+            icon: const Icon(Icons.sync),
+            onPressed: state is LoansLoading
+                ? null
+                : () => controller.refreshLoans(accountId),
+          ),
+          IconButton(
             tooltip: 'Modifier la carte',
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => Navigator.of(context).push(
@@ -51,31 +59,87 @@ class LoansScreen extends StatelessWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () => controller.refreshLoans(accountId),
-        child: switch (state) {
-          LoansIdle() ||
-          LoansLoading() => const Center(child: CircularProgressIndicator()),
-          LoansError(:final message, :final invalidCredentials) => _Message(
-            icon: invalidCredentials ? Icons.lock_outline : Icons.cloud_off,
-            text: invalidCredentials
-                ? '$message\nModifie la carte pour mettre à jour le mot de passe.'
-                : message,
-            onRetry: () => controller.refreshLoans(accountId),
-          ),
-          LoansLoaded(:final loans) when loans.isEmpty => _Message(
-            icon: Icons.menu_book_outlined,
-            text: 'Aucun emprunt en cours sur cette carte.',
-            onRetry: () => controller.refreshLoans(accountId),
-          ),
-          LoansLoaded(:final loans) => ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-            itemCount: loans.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (_, i) => _LoanTile(loan: loans[i]),
-          ),
-        },
+        child: _body(context, state, () => controller.refreshLoans(accountId)),
       ),
     );
   }
+}
+
+Widget _body(BuildContext context, LoansState state, VoidCallback onRetry) {
+  final latest = state.latest;
+  final banner = switch (state) {
+    LoansLoading() => const LinearProgressIndicator(),
+    LoansError(:final message, :final invalidCredentials) => MaterialBanner(
+      content: Text(
+        invalidCredentials
+            ? '$message Modifie la carte pour mettre à jour le mot de passe.'
+            : message,
+      ),
+      leading: Icon(invalidCredentials ? Icons.lock_outline : Icons.cloud_off),
+      actions: [TextButton(onPressed: onRetry, child: const Text('Réessayer'))],
+    ),
+    _ => null,
+  };
+  final List<Widget> children;
+  if (latest == null) {
+    children = [
+      const SizedBox(height: 64),
+      Icon(Icons.sync, size: 56, color: Theme.of(context).colorScheme.primary),
+      const SizedBox(height: 16),
+      Text(
+        state is LoansLoading
+            ? 'Connexion au site de la bibliothèque…'
+            : 'Touche « Mettre à jour » pour lire les emprunts sur le site '
+                  'de la bibliothèque.',
+        textAlign: TextAlign.center,
+      ),
+    ];
+  } else if (latest.loans.isEmpty) {
+    children = [
+      const SizedBox(height: 64),
+      Icon(
+        Icons.menu_book_outlined,
+        size: 56,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+      const SizedBox(height: 16),
+      const Text(
+        'Aucun emprunt en cours sur cette carte.',
+        textAlign: TextAlign.center,
+      ),
+    ];
+  } else {
+    children = [
+      for (final loan in latest.loans) ...[
+        _LoanTile(loan: loan),
+        const SizedBox(height: 8),
+      ],
+    ];
+  }
+  return ListView(
+    padding: EdgeInsets.zero,
+    children: [
+      ?banner,
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...children,
+            if (latest != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Mis à jour ${formatFetchedAt(latest.fetchedAt)}',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 class _LoanTile extends StatelessWidget {
@@ -143,39 +207,6 @@ class _LoanTile extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.icon,
-    required this.text,
-    required this.onRetry,
-  });
-
-  final IconData icon;
-  final String text;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    // ListView pour que le « tirer pour rafraîchir » fonctionne aussi ici.
-    return ListView(
-      padding: const EdgeInsets.all(32),
-      children: [
-        const SizedBox(height: 48),
-        Icon(icon, size: 56, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(height: 16),
-        Text(text, textAlign: TextAlign.center),
-        const SizedBox(height: 16),
-        Center(
-          child: OutlinedButton(
-            onPressed: onRetry,
-            child: const Text('Réessayer'),
-          ),
-        ),
-      ],
     );
   }
 }

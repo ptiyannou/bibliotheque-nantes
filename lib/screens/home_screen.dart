@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/library_account.dart';
 import '../state/accounts_controller.dart';
 import '../widgets/due_label.dart';
+import '../widgets/fetched_at.dart';
 import 'account_form_screen.dart';
 import 'barcode_screen.dart';
 import 'loans_screen.dart';
@@ -24,7 +25,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AccountsController>();
-    if (controller.isLoaded && !_refreshedOnce) {
+    if (controller.isLoaded &&
+        !_refreshedOnce &&
+        controller.refreshesOnLaunch) {
       _refreshedOnce = true;
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => controller.refreshAll(),
@@ -32,7 +35,25 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Cartes de la famille')),
+      appBar: AppBar(
+        title: const Text('Cartes de la famille'),
+        actions: [
+          if (controller.accounts.isNotEmpty)
+            controller.isRefreshingAll
+                ? const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    tooltip: 'Tout mettre à jour',
+                    icon: const Icon(Icons.sync),
+                    onPressed: controller.refreshAll,
+                  ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(context),
         icon: const Icon(Icons.add),
@@ -145,29 +166,48 @@ class _LoansSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyMedium;
-    return switch (state) {
-      LoansIdle() ||
-      LoansLoading() => Text('Chargement des emprunts…', style: style),
-      LoansError(:final message) => Text(
-        message,
-        style: style?.copyWith(color: Theme.of(context).colorScheme.error),
-      ),
-      LoansLoaded(:final loans) when loans.isEmpty => Text(
-        'Aucun emprunt en cours',
-        style: style,
-      ),
-      LoansLoaded(:final loans) => Wrap(
-        spacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            loans.length == 1 ? '1 emprunt' : '${loans.length} emprunts',
-            style: style,
-          ),
-          DueLabel(dueDate: loans.first.dueDate, compact: true),
-        ],
-      ),
+    final latest = state.latest;
+    final error = switch (state) {
+      LoansError(:final message) => message,
+      _ => null,
     };
+    final loading = state is LoansLoading;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (latest == null && loading)
+          Text('Mise à jour des emprunts…', style: style)
+        else if (latest == null && error == null)
+          Text('Touche ⟳ pour voir les emprunts', style: style)
+        else if (latest != null && latest.loans.isEmpty)
+          Text('Aucun emprunt en cours', style: style)
+        else if (latest != null)
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                latest.loans.length == 1
+                    ? '1 emprunt'
+                    : '${latest.loans.length} emprunts',
+                style: style,
+              ),
+              DueLabel(dueDate: latest.loans.first.dueDate, compact: true),
+            ],
+          ),
+        if (error != null)
+          Text(
+            error,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: Theme.of(context).colorScheme.error),
+          )
+        else if (latest != null && !loading)
+          Text(
+            'Mis à jour ${formatFetchedAt(latest.fetchedAt)}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+      ],
+    );
   }
 }
 

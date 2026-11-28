@@ -8,8 +8,11 @@ class BibliothequeApp extends StatelessWidget {
   const BibliothequeApp({
     super.key,
     required this.controller,
+    this.navigatorKey,
     this.demoMode = false,
   });
+
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   final AccountsController controller;
 
@@ -21,6 +24,7 @@ class BibliothequeApp extends StatelessWidget {
     return ChangeNotifierProvider.value(
       value: controller,
       child: MaterialApp(
+        navigatorKey: navigatorKey,
         title: 'Biblio Nantes',
         debugShowCheckedModeBanner: false,
         locale: const Locale('fr', 'FR'),

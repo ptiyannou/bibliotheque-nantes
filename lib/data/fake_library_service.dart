@@ -49,6 +49,9 @@ class FakeLibraryService implements LibraryService {
   }
 
   @override
+  bool get refreshesOnLaunch => true;
+
+  @override
   Future<void> checkCredentials(LibraryCredentials credentials) =>
       _simulate(credentials);
 

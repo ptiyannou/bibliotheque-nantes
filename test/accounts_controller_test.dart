@@ -2,6 +2,7 @@ import 'package:bibliotheque_nantes/data/account_repository.dart';
 import 'package:bibliotheque_nantes/data/fake_library_service.dart';
 import 'package:bibliotheque_nantes/data/library_service.dart';
 import 'package:bibliotheque_nantes/models/barcode_format.dart';
+import 'package:bibliotheque_nantes/models/loan.dart';
 import 'package:bibliotheque_nantes/state/accounts_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -133,4 +134,77 @@ void main() {
     final l2 = await s.fetchLoans(c);
     expect(l1.map((l) => l.title), l2.map((l) => l.title));
   });
+
+  test('garde les derniers emprunts et les recharge au démarrage', () async {
+    await controller.load();
+    final a = await controller.addAccount(
+      holderName: 'A',
+      cardNumber: '1111111111',
+      password: 'x',
+    );
+    await controller.refreshLoans(a.id);
+    final first = controller.loansOf(a.id) as LoansLoaded;
+
+    // Une erreur garde les emprunts précédents visibles.
+    store.values['password.${a.id}'] = 'horsligne';
+    await controller.refreshLoans(a.id);
+    expect(controller.loansOf(a.id).latest?.loans.length, first.loans.length);
+
+    final reloaded = AccountsController(
+      repository: AccountRepository(store),
+      service: FakeLibraryService(latency: Duration.zero),
+    );
+    await reloaded.load();
+    expect(reloaded.loansOf(a.id), isA<LoansLoaded>());
+    expect(reloaded.loansOf(a.id).latest!.loans.length, first.loans.length);
+  });
+
+  test('« Tout mettre à jour » traite les cartes une par une', () async {
+    final service = _CountingService();
+    final c = AccountsController(
+      repository: AccountRepository(InMemoryKeyValueStore()),
+      service: service,
+      idGenerator: () => 'c${nextId++}',
+    );
+    await c.load();
+    await c.addAccount(
+      holderName: 'A',
+      cardNumber: '1111111111',
+      password: 'x',
+    );
+    await c.addAccount(
+      holderName: 'B',
+      cardNumber: '2222222222',
+      password: 'y',
+    );
+    await c.refreshAll();
+    expect(service.maxConcurrent, 1);
+    expect(service.calls, 4); // 2 vérifications + 2 mises à jour
+  });
+}
+
+class _CountingService implements LibraryService {
+  int calls = 0;
+  int _running = 0;
+  int maxConcurrent = 0;
+
+  @override
+  bool get refreshesOnLaunch => false;
+
+  Future<void> _run() async {
+    calls++;
+    _running++;
+    if (_running > maxConcurrent) maxConcurrent = _running;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    _running--;
+  }
+
+  @override
+  Future<void> checkCredentials(LibraryCredentials credentials) => _run();
+
+  @override
+  Future<List<Loan>> fetchLoans(LibraryCredentials credentials) async {
+    await _run();
+    return const [];
+  }
 }
