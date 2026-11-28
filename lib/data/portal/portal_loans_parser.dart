@@ -110,7 +110,7 @@ Loan? _parseLoan(Map<String, dynamic> m) {
   return Loan(
     title: title ?? 'Titre non communiqué',
     author: _text(m['author']),
-    documentType: _text(m['materialType'] ?? m['docType'] ?? m['type']),
+    documentType: _docType(m),
     branch: _text(m['branch']),
     loanDate: parsePortalDate(m['loanDate'] ?? m['dateIssued']),
     dueDate: due,
@@ -120,6 +120,26 @@ Loan? _parseLoan(Map<String, dynamic> m) {
     ),
   );
 }
+
+/// Type de document (livre, DVD…). Le champ `type` de l'élément vaut
+/// souvent le nom de la liste (« loans »), pas le type du document : on
+/// écarte ces valeurs techniques.
+String? _docType(Map<String, dynamic> m) {
+  for (final k in const ['materialType', 'docType', 'type']) {
+    final t = _text(m[k]);
+    if (t != null && !_technicalTypes.contains(t.toLowerCase())) return t;
+  }
+  return null;
+}
+
+const _technicalTypes = {
+  'loans',
+  'loan',
+  'selfloans',
+  'pnballloans',
+  'reservations',
+  'reservation',
+};
 
 /// Texte lisible d'une valeur : chaîne, ou objet avec `desc` / `value` /
 /// `label` (ex. `branch: {code: 'JDE', desc: 'Médiathèque Jacques Demy'}`).
