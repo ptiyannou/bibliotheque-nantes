@@ -89,12 +89,16 @@ abstract final class PortalScripts {
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  // Après le clic : le formulaire disparaît quand la connexion a réussi.
+  // Après le clic : la connexion a réussi quand la page « Mon compte »
+  // affiche le numéro de la carte (le formulaire seul peut disparaître
+  // pendant le chargement, trop tôt pour changer de page).
   function watch() {
     var n = 0;
     var t = setInterval(function () {
       n++;
-      if (!document.getElementById('passwordField')) {
+      var text = document.body ? document.body.innerText : '';
+      if (!document.getElementById('passwordField') &&
+          text.indexOf(cred.u) >= 0) {
         clearInterval(t);
         BiblioBridge.postMessage(JSON.stringify({ kind: 'loggedIn' }));
       } else if (n > 120) {

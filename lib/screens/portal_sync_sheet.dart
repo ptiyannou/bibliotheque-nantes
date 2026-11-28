@@ -45,8 +45,7 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
   bool _done = false;
   bool _askedLoans = false;
   final List<String> _apiSeen = [];
-  bool _reloaded = false;
-  bool _askedAgain = false;
+
   Timer? _helpTimer;
   Timer? _loansTimer;
 
@@ -102,7 +101,6 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
     if (_done) return;
     try {
       await _web.runJavaScript(PortalScripts.bridge);
-      if (_reloaded) _askLoansAgain();
       await _web.runJavaScript(
         PortalScripts.login(
           widget.credentials.cardNumber,
@@ -132,7 +130,7 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
         setState(() => _status = 'Connexion au compte…');
       case 'loggedIn':
         setState(() => _status = 'Connecté. Lecture des emprunts…');
-        Future.delayed(const Duration(milliseconds: 800), _askLoans);
+        Future.delayed(const Duration(milliseconds: 1000), _askLoans);
       case 'noform':
         // Pas de formulaire : déjà connecté, on va directement aux prêts.
         _askLoans();
@@ -142,8 +140,7 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
         } else if (status >= 400) {
           _finish(const PortalSyncFailed('connexion refusée'));
         } else {
-          setState(() => _status = 'Lecture des emprunts…');
-          Future.delayed(const Duration(milliseconds: 1500), _askLoans);
+          setState(() => _status = 'Connexion acceptée…');
         }
       case 'loans':
         if (status >= 400) {
@@ -166,21 +163,9 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
     if (_done || _askedLoans) return;
     _askedLoans = true;
     _web.runJavaScript(PortalScripts.showLoans).catchError((Object _) {});
-    _loansTimer = Timer(const Duration(seconds: 8), () {
-      if (_done) return;
-      _reloaded = true;
-      _web.loadRequest(
-        Uri.parse('https://${PortalScripts.host}${PortalScripts.loansPath}'),
-      );
-    });
-  }
-
-  /// Après un rechargement, le site a pu demander les prêts avant que
-  /// l'appli observe la page : on lui fait réafficher la liste.
-  void _askLoansAgain() {
-    if (_done || _askedAgain) return;
-    _askedAgain = true;
-    Future.delayed(const Duration(milliseconds: 1500), () {
+    // Pas de rechargement complet : la session du site ne vit que dans la
+    // page, un rechargement la perdrait. On redemande la liste une fois.
+    _loansTimer = Timer(const Duration(seconds: 10), () {
       if (_done) return;
       _web.runJavaScript(PortalScripts.showLoans).catchError((Object _) {});
     });
