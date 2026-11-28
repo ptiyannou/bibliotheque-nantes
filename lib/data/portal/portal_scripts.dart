@@ -15,7 +15,8 @@ abstract final class PortalScripts {
   static const channel = 'BiblioBridge';
 
   /// Observe les réponses de connexion et de prêts reçues par le site et
-  /// les transmet à l'appli. Idempotent.
+  /// les transmet à l'appli. Idempotent. Vérifié sur le vrai site
+  /// (2026-11-28) : les appels passent par fetch, lus via Response.json.
   static const bridge = r'''
 (function () {
   if (window.__biblioHooked) return;
@@ -23,25 +24,34 @@ abstract final class PortalScripts {
   function send(o) {
     try { BiblioBridge.postMessage(JSON.stringify(o)); } catch (e) {}
   }
+  function seen(url) {
+    // Diagnostic : chemin des appels à l'API, sans paramètres.
+    var m = String(url || '').match(/\/in\/rest\/api\/[A-Za-z]+/);
+    if (m) send({ kind: 'api', path: m[0] });
+  }
   function kind(url) {
+    seen(url);
     url = String(url || '');
-    if (/accountPage/.test(url) && /type=loans/.test(url)) return 'loans';
-    if (/\/authenticate/.test(url)) return 'auth';
+    if (/accountPage/.test(url) && /loans/i.test(url) &&
+        !/loanhistory|digital/i.test(url)) return 'loans';
+    if (/authenticate/i.test(url)) return 'auth';
     return null;
   }
-  var of = window.fetch;
-  if (of) {
-    window.fetch = function (input, init) {
-      var url = typeof input === 'string' ? input : (input && input.url);
-      return of.apply(this, arguments).then(function (r) {
-        var k = kind(url);
-        if (k) r.clone().text().then(function (t) {
-          send({ kind: k, status: r.status, body: t });
-        });
-        return r;
-      });
+  // Le site garde sa propre référence à fetch, prise au chargement : on
+  // observe donc la lecture des réponses (json / text), quelle que soit la
+  // façon dont la requête a été faite.
+  ['json', 'text'].forEach(function (name) {
+    var orig = Response.prototype[name];
+    Response.prototype[name] = function () {
+      var r = this, k = kind(r.url);
+      var p = orig.apply(this, arguments);
+      if (k) p.then(function (v) {
+        send({ kind: k, status: r.status,
+               body: typeof v === 'string' ? v : JSON.stringify(v) });
+      }, function () {});
+      return p;
     };
-  }
+  });
   var open = XMLHttpRequest.prototype.open;
   var sendX = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (m, u) {
@@ -79,6 +89,19 @@ abstract final class PortalScripts {
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
+  // Après le clic : le formulaire disparaît quand la connexion a réussi.
+  function watch() {
+    var n = 0;
+    var t = setInterval(function () {
+      n++;
+      if (!document.getElementById('passwordField')) {
+        clearInterval(t);
+        BiblioBridge.postMessage(JSON.stringify({ kind: 'loggedIn' }));
+      } else if (n > 120) {
+        clearInterval(t);
+      }
+    }, 500);
+  }
   function tick() {
     var l = document.getElementById('loginField');
     var p = document.getElementById('passwordField');
@@ -91,6 +114,7 @@ abstract final class PortalScripts {
           function (b) { return /connexion/i.test(b.innerText || ''); })[0];
         if (b) b.click();
         BiblioBridge.postMessage(JSON.stringify({ kind: 'submitted', found: !!b }));
+        watch();
       }, 400);
       return;
     }
