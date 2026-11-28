@@ -115,6 +115,8 @@ class _AccountCard extends StatelessWidget {
           child: Row(
             children: [
               CircleAvatar(
+                backgroundColor: theme.colorScheme.tertiaryContainer,
+                foregroundColor: theme.colorScheme.onTertiaryContainer,
                 child: Text(
                   account.holderName.isEmpty
                       ? '?'
