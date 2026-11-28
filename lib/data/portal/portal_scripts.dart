@@ -182,9 +182,23 @@ abstract final class PortalScripts {
 })();
 ''';
 
-  /// Déconnexion par le site lui-même, pour que la carte suivante parte
-  /// d'une session propre côté serveur.
-  static final logout = goTo('/logout');
+  /// Déconnexion par le bouton du site lui-même (lien ou bouton
+  /// « Déconnexion »), pour que la carte suivante parte d'une session propre
+  /// côté serveur. Pas de navigation forcée vers /logout : le site y répond
+  /// par une page « FORBIDDEN ». Si le bouton est introuvable, on ne fait
+  /// rien : la carte suivante efface de toute façon cookies et stockage.
+  static const logout = r'''
+(function () {
+  var els = [].slice.call(document.querySelectorAll('a, button'));
+  var el = els.filter(function (e) {
+    return /d[ée]connexion|se d[ée]connecter/i.test(e.innerText || e.textContent || '');
+  })[0] || els.filter(function (e) {
+    return /logout/i.test(e.getAttribute('href') || '');
+  })[0];
+  if (el) el.click();
+  return !!el;
+})();
+''';
 
   /// Efface ce que le site garde dans la page (session, préférences).
   static const clearStorage = '''

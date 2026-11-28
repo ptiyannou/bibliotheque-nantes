@@ -231,13 +231,13 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
 
   Future<void> _complete(List<Reservation>? reservations) async {
     if (_done || _loans == null || _step == _Step.logout) return;
-    _step = _Step.logout;
     _stepTimer?.cancel();
-    _setStatus('Déconnexion…');
+    _step = _Step.logout; // affiché par _setStatus ci-dessous
+    _setStatus('Emprunts lus, déconnexion…');
     // Se déconnecter proprement pour que la carte suivante parte de zéro.
     try {
       await _web.runJavaScript(PortalScripts.logout);
-      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
       await _web.runJavaScript(PortalScripts.clearStorage);
     } catch (_) {}
     _finish(
@@ -301,7 +301,27 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
             ),
           ),
           const Divider(height: 1),
-          Expanded(child: WebViewWidget(controller: _web)),
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                WebViewWidget(controller: _web),
+                // Les emprunts sont lus : la page du site n'a plus rien à
+                // montrer pendant la déconnexion.
+                if (_step == _Step.logout)
+                  ColoredBox(
+                    color: theme.colorScheme.surface,
+                    child: Center(
+                      child: Icon(
+                        Icons.check_circle_outline,
+                        size: 56,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
