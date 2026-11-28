@@ -2,7 +2,7 @@ import 'package:bibliotheque_nantes/data/account_repository.dart';
 import 'package:bibliotheque_nantes/data/fake_library_service.dart';
 import 'package:bibliotheque_nantes/data/library_service.dart';
 import 'package:bibliotheque_nantes/models/barcode_format.dart';
-import 'package:bibliotheque_nantes/models/loan.dart';
+import 'package:bibliotheque_nantes/models/reservation.dart';
 import 'package:bibliotheque_nantes/state/accounts_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -130,8 +130,8 @@ void main() {
       clock: () => DateTime(2026, 11, 28),
     );
     const c = LibraryCredentials(cardNumber: '1234567890', password: 'x');
-    final l1 = await s.fetchLoans(c);
-    final l2 = await s.fetchLoans(c);
+    final l1 = (await s.fetchAccount(c)).loans;
+    final l2 = (await s.fetchAccount(c)).loans;
     expect(l1.map((l) => l.title), l2.map((l) => l.title));
   });
 
@@ -203,8 +203,8 @@ class _CountingService implements LibraryService {
   Future<void> checkCredentials(LibraryCredentials credentials) => _run();
 
   @override
-  Future<List<Loan>> fetchLoans(LibraryCredentials credentials) async {
+  Future<AccountSnapshot> fetchAccount(LibraryCredentials credentials) async {
     await _run();
-    return const [];
+    return const AccountSnapshot(loans: [], reservations: []);
   }
 }

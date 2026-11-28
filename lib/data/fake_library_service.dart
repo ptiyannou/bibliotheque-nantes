@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../models/loan.dart';
+import '../models/reservation.dart';
 import 'library_service.dart';
 
 /// Implémentation factice de [LibraryService], utilisée tant que la
@@ -56,7 +57,7 @@ class FakeLibraryService implements LibraryService {
       _simulate(credentials);
 
   @override
-  Future<List<Loan>> fetchLoans(LibraryCredentials credentials) async {
+  Future<AccountSnapshot> fetchAccount(LibraryCredentials credentials) async {
     await _simulate(credentials);
     final rng = Random(credentials.cardNumber.hashCode);
     final today = _clock();
@@ -83,6 +84,27 @@ class FakeLibraryService implements LibraryService {
           renewable: rng.nextBool(),
         ),
     ]..sort((a, b) => a.dueDate.compareTo(b.dueDate));
-    return loans;
+    final reservations = [
+      if (rng.nextBool())
+        Reservation(
+          title: picked.last.$1,
+          author: picked.last.$2,
+          branch: _branches[rng.nextInt(_branches.length)],
+          readyForPickup: true,
+          pickupUntil: DateTime(
+            today.year,
+            today.month,
+            today.day,
+          ).add(const Duration(days: 6)),
+        ),
+      if (rng.nextBool())
+        Reservation(
+          title: picked[picked.length - 2].$1,
+          author: picked[picked.length - 2].$2,
+          branch: _branches[rng.nextInt(_branches.length)],
+          position: 1 + rng.nextInt(4),
+        ),
+    ];
+    return AccountSnapshot(loans: loans, reservations: reservations);
   }
 }

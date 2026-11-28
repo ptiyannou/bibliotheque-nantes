@@ -14,6 +14,8 @@ bibliothèque municipale de Nantes.
   Keystore Android) ; le mot de passe est stocké à part, sous sa propre clé.
 - **Emprunts réels** lus sur le site de la bibliothèque (voir plus bas), gardés
   sur le téléphone pour être consultés hors connexion.
+- **Réservations** par carte : rang dans la file, documents à retirer (mis
+  en avant sur l'accueil) et date limite.
 - **Emprunts en cours** par carte : titre, auteur, type, bibliothèque, date de
   retour avec alerte (retard, à rendre aujourd'hui, dans 3 jours…). Résumé sur
   l'écran d'accueil, tirer pour rafraîchir.
@@ -40,6 +42,10 @@ lui-même ; si une vérification apparaît, on la fait dans la feuille.
 - Bouton ⟳ sur l'accueil : met à jour toutes les cartes, une par une.
 - Bouton ⟳ sur la fiche d'une carte : met à jour cette carte.
 - Pas de mise à jour automatique au démarrage ni en tâche de fond.
+- Après chaque carte, l'appli se déconnecte du site et efface la session ;
+  si le site annonce « session expirée », elle recommence une fois.
+- Page des réservations : l'appli clique sur le lien du site, ou à défaut
+  ouvre `/account/reservations` (chemin supposé, à confirmer).
 
 Version de démo, avec des emprunts fictifs : `flutter run --dart-define=DEMO=true`.
 

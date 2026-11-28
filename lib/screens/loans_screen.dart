@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/loan.dart';
+import '../models/reservation.dart';
 import '../state/accounts_controller.dart';
 import '../widgets/due_label.dart';
 import '../widgets/fetched_at.dart';
@@ -95,7 +96,7 @@ Widget _body(BuildContext context, LoansState state, VoidCallback onRetry) {
       ),
     ];
   } else if (latest.loans.isEmpty) {
-    children = [
+    children = <Widget>[
       const SizedBox(height: 64),
       Icon(
         Icons.menu_book_outlined,
@@ -109,12 +110,24 @@ Widget _body(BuildContext context, LoansState state, VoidCallback onRetry) {
       ),
     ];
   } else {
-    children = [
+    children = <Widget>[
       for (final loan in latest.loans) ...[
         _LoanTile(loan: loan),
         const SizedBox(height: 8),
       ],
     ];
+  }
+  final resv = latest?.reservations;
+  if (resv != null && resv.isNotEmpty) {
+    children.addAll([
+      const SizedBox(height: 16),
+      Text('Réservations', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      for (final r in resv) ...[
+        _ReservationTile(reservation: r),
+        const SizedBox(height: 8),
+      ],
+    ]);
   }
   return ListView(
     padding: EdgeInsets.zero,
@@ -203,6 +216,72 @@ class _LoanTile extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReservationTile extends StatelessWidget {
+  const _ReservationTile({required this.reservation});
+
+  final Reservation reservation;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final r = reservation;
+    final scheme = theme.colorScheme;
+    final String state;
+    if (r.readyForPickup) {
+      state = r.pickupUntil != null
+          ? 'À retirer avant le ${DateFormat('d MMM', 'fr_FR').format(r.pickupUntil!)}'
+          : 'À retirer';
+    } else if (r.position != null) {
+      state = r.position == 1
+          ? 'Prochain sur la liste'
+          : '${r.position}e sur la liste';
+    } else {
+      state = r.status ?? 'En attente';
+    }
+    return Card(
+      color: r.readyForPickup ? scheme.primaryContainer : null,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(r.title, style: theme.textTheme.titleMedium),
+            if (r.author != null) ...[
+              const SizedBox(height: 2),
+              Text(r.author!, style: theme.textTheme.bodyMedium),
+            ],
+            if (r.branch != null) ...[
+              const SizedBox(height: 2),
+              Text(r.branch!, style: theme.textTheme.bodySmall),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  r.readyForPickup
+                      ? Icons.inventory_2_outlined
+                      : Icons.schedule,
+                  size: 18,
+                  color: r.readyForPickup ? scheme.primary : null,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    state,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: r.readyForPickup ? FontWeight.w600 : null,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

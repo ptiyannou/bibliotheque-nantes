@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../models/library_account.dart';
 import '../models/loan.dart';
+import '../models/reservation.dart';
 
 /// Petit stockage clé/valeur, pour pouvoir remplacer le stockage sécurisé
 /// par une version en mémoire dans les tests.
@@ -94,18 +95,26 @@ class AccountRepository {
     await _store.delete(_loansKey(accountId));
   }
 
-  /// Derniers emprunts récupérés, pour les afficher hors connexion.
-  Future<(List<Loan>, DateTime)?> readCachedLoans(String accountId) async {
+  /// Derniers emprunts et réservations récupérés, pour les afficher hors
+  /// connexion.
+  Future<CachedAccount?> readCachedLoans(String accountId) async {
     final raw = await _store.read(_loansKey(accountId));
     if (raw == null) return null;
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
-      return (
-        [
+      final resv = json['reservations'] as List<dynamic>?;
+      return CachedAccount(
+        loans: [
           for (final l in json['loans'] as List<dynamic>)
             Loan.fromJson(l as Map<String, dynamic>),
         ],
-        DateTime.parse(json['fetchedAt'] as String),
+        fetchedAt: DateTime.parse(json['fetchedAt'] as String),
+        reservations: resv == null
+            ? null
+            : [
+                for (final r in resv)
+                  Reservation.fromJson(r as Map<String, dynamic>),
+              ],
       );
     } catch (_) {
       return null;
@@ -115,14 +124,29 @@ class AccountRepository {
   Future<void> writeCachedLoans(
     String accountId,
     List<Loan> loans,
-    DateTime fetchedAt,
-  ) {
+    DateTime fetchedAt, {
+    List<Reservation>? reservations,
+  }) {
     return _store.write(
       _loansKey(accountId),
       jsonEncode({
         'fetchedAt': fetchedAt.toIso8601String(),
         'loans': [for (final l in loans) l.toJson()],
+        'reservations': reservations == null
+            ? null
+            : [for (final r in reservations) r.toJson()],
       }),
     );
   }
+}
+
+class CachedAccount {
+  const CachedAccount({
+    required this.loans,
+    required this.fetchedAt,
+    this.reservations,
+  });
+  final List<Loan> loans;
+  final DateTime fetchedAt;
+  final List<Reservation>? reservations;
 }

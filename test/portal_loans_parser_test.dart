@@ -58,4 +58,26 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('réservations : à retirer en premier, rang lu', () {
+    const body = '''
+{"items": [
+  {"data": {"title": "Dune", "author": "Frank Herbert", "resvDate": "01/11/2026",
+    "rank": 3, "pickupBranch": {"desc": "Médiathèque Jacques Demy"}}},
+  {"data": {"title": "Le Voyage de Chihiro", "resvDate": "20/10/2026",
+    "dateHoldForPickup": "05/12/2026", "status": "Disponible"}}
+]}''';
+    final r = parsePortalReservations(body);
+    expect(r, hasLength(2));
+    expect(r.first.title, 'Le Voyage de Chihiro');
+    expect(r.first.readyForPickup, isTrue);
+    expect(r.first.pickupUntil, DateTime(2026, 12, 5));
+    expect(r.last.position, 3);
+    expect(r.last.readyForPickup, isFalse);
+    expect(r.last.branch, 'Médiathèque Jacques Demy');
+  });
+
+  test('aucune réservation', () {
+    expect(parsePortalReservations('{"items": []}'), isEmpty);
+  });
 }

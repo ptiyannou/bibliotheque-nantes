@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/library_account.dart';
+import '../models/reservation.dart';
 import '../state/accounts_controller.dart';
 import '../widgets/due_label.dart';
 import '../widgets/fetched_at.dart';
@@ -195,6 +196,21 @@ class _LoansSummary extends StatelessWidget {
               DueLabel(dueDate: latest.loans.first.dueDate, compact: true),
             ],
           ),
+        if (latest?.reservations case final resv? when resv.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              _resvSummary(resv),
+              style: style?.copyWith(
+                color: resv.any((r) => r.readyForPickup)
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+                fontWeight: resv.any((r) => r.readyForPickup)
+                    ? FontWeight.w600
+                    : null,
+              ),
+            ),
+          ),
         if (error != null)
           Text(
             error,
@@ -209,6 +225,14 @@ class _LoansSummary extends StatelessWidget {
       ],
     );
   }
+}
+
+String _resvSummary(List<Reservation> resv) {
+  final ready = resv.where((r) => r.readyForPickup).length;
+  final n = resv.length;
+  final base = n == 1 ? '1 réservation' : '$n réservations';
+  if (ready == 0) return base;
+  return ready == 1 ? '$base · 1 à retirer' : '$base · $ready à retirer';
 }
 
 class _EmptyState extends StatelessWidget {

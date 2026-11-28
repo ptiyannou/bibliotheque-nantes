@@ -8,14 +8,15 @@ import '../data/library_service.dart';
 import '../data/portal/portal_loans_parser.dart';
 import '../data/portal/portal_scripts.dart';
 import '../models/loan.dart';
+import '../models/reservation.dart';
 
 sealed class PortalSyncResult {
   const PortalSyncResult();
 }
 
 class PortalSyncLoans extends PortalSyncResult {
-  const PortalSyncLoans(this.loans);
-  final List<Loan> loans;
+  const PortalSyncLoans(this.snapshot);
+  final AccountSnapshot snapshot;
 }
 
 class PortalSyncInvalidCredentials extends PortalSyncResult {
@@ -27,8 +28,10 @@ class PortalSyncFailed extends PortalSyncResult {
   final String reason;
 }
 
+enum _Step { login, loans, reservations, logout }
+
 /// Feuille qui affiche le vrai site « Mon compte », s'y connecte avec la
-/// carte demandée et renvoie les emprunts lus.
+/// carte demandée, lit les prêts puis les réservations, et se déconnecte.
 class PortalSyncSheet extends StatefulWidget {
   const PortalSyncSheet({super.key, required this.credentials});
 
@@ -43,11 +46,13 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
   String _status = 'Ouverture du site de la bibliothèque…';
   bool _needsHelp = false;
   bool _done = false;
-  bool _askedLoans = false;
+  _Step _step = _Step.login;
+  int _attempt = 0;
   final List<String> _apiSeen = [];
 
+  List<Loan>? _loans;
   Timer? _helpTimer;
-  Timer? _loansTimer;
+  Timer? _stepTimer;
 
   @override
   void initState() {
@@ -77,9 +82,21 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
         ),
       );
     _start();
-    // Sans résultat au bout de 25 s, on invite à regarder la page
+  }
+
+  Future<void> _start() async {
+    _helpTimer?.cancel();
+    _stepTimer?.cancel();
+    _step = _Step.login;
+    _loans = null;
+    // Chaque carte est un compte séparé : on repart d'une session vierge.
+    await WebViewCookieManager().clearCookies();
+    await _web.clearCache();
+    await _web.clearLocalStorage();
+    await _web.loadRequest(Uri.parse(PortalScripts.accountUrl));
+    // Sans résultat au bout de 30 s, on invite à regarder la page
     // (vérification demandée, message du site…).
-    _helpTimer = Timer(const Duration(seconds: 25), () {
+    _helpTimer = Timer(const Duration(seconds: 30), () {
       if (!mounted || _done) return;
       setState(() {
         _needsHelp = true;
@@ -90,26 +107,25 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
     });
   }
 
-  Future<void> _start() async {
-    // Chaque carte est un compte séparé : on repart d'une session vierge.
-    await WebViewCookieManager().clearCookies();
-    await _web.clearLocalStorage();
-    await _web.loadRequest(Uri.parse(PortalScripts.accountUrl));
-  }
-
   Future<void> _inject() async {
     if (_done) return;
     try {
       await _web.runJavaScript(PortalScripts.bridge);
-      await _web.runJavaScript(
-        PortalScripts.login(
-          widget.credentials.cardNumber,
-          widget.credentials.password,
-        ),
-      );
+      if (_step == _Step.login) {
+        await _web.runJavaScript(
+          PortalScripts.login(
+            widget.credentials.cardNumber,
+            widget.credentials.password,
+          ),
+        );
+      }
     } catch (_) {
       // La page n'est pas encore prête ; on réessaiera au prochain chargement.
     }
+  }
+
+  void _setStatus(String s) {
+    if (mounted) setState(() => _status = s);
   }
 
   void _onMessage(JavaScriptMessage message) {
@@ -127,48 +143,108 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
         final path = msg['path'] as String? ?? '';
         if (!_apiSeen.contains(path)) setState(() => _apiSeen.add(path));
       case 'submitted':
-        setState(() => _status = 'Connexion au compte…');
+        _setStatus('Connexion au compte…');
+      case 'expired':
+        _onExpired();
       case 'loggedIn':
-        setState(() => _status = 'Connecté. Lecture des emprunts…');
-        Future.delayed(const Duration(milliseconds: 1000), _askLoans);
+        if (_step != _Step.login) return;
+        _setStatus('Connecté. Lecture des emprunts…');
+        Future.delayed(const Duration(milliseconds: 1000), _goLoans);
       case 'noform':
         // Pas de formulaire : déjà connecté, on va directement aux prêts.
-        _askLoans();
+        if (_step == _Step.login) _goLoans();
       case 'auth':
         if (status == 401 || status == 403 || _saysFailure(body)) {
           _finish(const PortalSyncInvalidCredentials());
         } else if (status >= 400) {
           _finish(const PortalSyncFailed('connexion refusée'));
         } else {
-          setState(() => _status = 'Connexion acceptée…');
+          _setStatus('Connexion acceptée…');
         }
       case 'loans':
+        if (_step == _Step.logout || _loans != null) return;
         if (status >= 400) {
           _finish(const PortalSyncFailed('prêts indisponibles'));
           return;
         }
         try {
-          _finish(PortalSyncLoans(parsePortalLoans(body)));
+          _loans = parsePortalLoans(body);
         } on FormatException catch (e) {
           _finish(PortalSyncFailed(e.message));
+          return;
         } catch (_) {
           _finish(const PortalSyncFailed('réponse illisible'));
+          return;
         }
+        _goReservations();
+      case 'resv':
+        if (_loans == null || _step == _Step.logout) return;
+        List<Reservation>? resv;
+        if (status < 400) {
+          try {
+            resv = parsePortalReservations(body);
+          } catch (_) {
+            resv = null; // On garde les prêts, sans réservations.
+          }
+        }
+        _complete(resv);
     }
   }
 
-  /// Fait afficher la page des prêts ; si le site ne la charge pas, on
-  /// recharge l'adresse directement.
-  void _askLoans() {
-    if (_done || _askedLoans) return;
-    _askedLoans = true;
+  /// Le site a perdu la session (souvent celle de la carte précédente) :
+  /// on recommence une fois depuis une page vierge.
+  void _onExpired() {
+    if (_step == _Step.logout) return;
+    if (_attempt >= 1) {
+      _finish(const PortalSyncFailed('session expirée'));
+      return;
+    }
+    _attempt++;
+    _setStatus('Session expirée, nouvel essai…');
+    _web.runJavaScript(PortalScripts.clearStorage).catchError((Object _) {});
+    _start();
+  }
+
+  void _goLoans() {
+    if (_done || _step != _Step.login) return;
+    _step = _Step.loans;
     _web.runJavaScript(PortalScripts.showLoans).catchError((Object _) {});
-    // Pas de rechargement complet : la session du site ne vit que dans la
-    // page, un rechargement la perdrait. On redemande la liste une fois.
-    _loansTimer = Timer(const Duration(seconds: 10), () {
-      if (_done) return;
+    // Pas de rechargement complet : la session ne vit que dans la page.
+    _stepTimer?.cancel();
+    _stepTimer = Timer(const Duration(seconds: 10), () {
+      if (_done || _loans != null) return;
       _web.runJavaScript(PortalScripts.showLoans).catchError((Object _) {});
     });
+  }
+
+  void _goReservations() {
+    if (_done) return;
+    _step = _Step.reservations;
+    _setStatus('Lecture des réservations…');
+    _web
+        .runJavaScript(PortalScripts.showReservations)
+        .catchError((Object _) {});
+    _stepTimer?.cancel();
+    // Si la page des réservations ne répond pas, on garde au moins les prêts.
+    _stepTimer = Timer(const Duration(seconds: 10), () => _complete(null));
+  }
+
+  Future<void> _complete(List<Reservation>? reservations) async {
+    if (_done || _loans == null || _step == _Step.logout) return;
+    _step = _Step.logout;
+    _stepTimer?.cancel();
+    _setStatus('Déconnexion…');
+    // Se déconnecter proprement pour que la carte suivante parte de zéro.
+    try {
+      await _web.runJavaScript(PortalScripts.logout);
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await _web.runJavaScript(PortalScripts.clearStorage);
+    } catch (_) {}
+    _finish(
+      PortalSyncLoans(
+        AccountSnapshot(loans: _loans!, reservations: reservations),
+      ),
+    );
   }
 
   static bool _saysFailure(String body) {
@@ -192,7 +268,7 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
   @override
   void dispose() {
     _helpTimer?.cancel();
-    _loansTimer?.cancel();
+    _stepTimer?.cancel();
     super.dispose();
   }
 
@@ -200,6 +276,7 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final height = MediaQuery.sizeOf(context).height;
+    final diag = _apiSeen.map((p) => p.split('/').last).join(', ');
     return SizedBox(
       height: height * (_needsHelp ? 0.85 : 0.6),
       child: Column(
@@ -213,8 +290,8 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
                   ),
             title: Text('Carte ${widget.credentials.cardNumber}'),
             subtitle: Text(
-              _needsHelp && _apiSeen.isNotEmpty
-                  ? '$_status\n(Diagnostic : ${_apiSeen.map((p) => p.split('/').last).join(', ')})'
+              _needsHelp && diag.isNotEmpty
+                  ? '$_status\n(Diagnostic : $diag)'
                   : _status,
             ),
             trailing: IconButton(
