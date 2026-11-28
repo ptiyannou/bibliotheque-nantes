@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#6B2F5A"/>
+  <g transform="translate(-10 10)">
+  <g fill="#F6CF5E">
+    <!-- trompe levée -->
+    <path d="M300 430 C 240 420 205 380 200 320 C 196 270 215 235 250 225 L 268 262 C 248 270 240 292 243 318 C 248 360 275 382 318 388 Z"/>
+    <!-- tête -->
+    <circle cx="372" cy="420" r="112"/>
+    <!-- corps -->
+    <rect x="390" y="350" width="390" height="250" rx="110"/>
+    <!-- pattes (piliers) -->
+    <rect x="425" y="560" width="74" height="200" rx="18"/>
+    <rect x="525" y="560" width="74" height="200" rx="18"/>
+    <rect x="628" y="560" width="74" height="200" rx="18"/>
+    <rect x="722" y="550" width="70" height="210" rx="18"/>
+    <!-- queue -->
+    <path d="M775 430 C 820 440 835 470 830 510 L 812 508 C 815 478 805 460 772 455 Z"/>
+    <!-- plateforme / nacelle sur le dos -->
+    <rect x="480" y="300" width="230" height="34" rx="10"/>
+    <rect x="500" y="250" width="16" height="56"/>
+    <rect x="674" y="250" width="16" height="56"/>
+    <rect x="490" y="236" width="210" height="22" rx="8"/>
+  </g>
+  <g fill="#6B2F5A">
+    <!-- oreille (découpe) -->
+    <path d="M420 360 C 470 345 515 380 515 440 C 515 500 470 535 425 520 C 450 490 455 400 420 360 Z"/>
+    <!-- oeil -->
+    <circle cx="345" cy="395" r="16"/>
+    <!-- engrenage stylisé sur le flanc -->
+    <circle cx="640" cy="470" r="52"/>
+  </g>
+  <g fill="#F6CF5E">
+    <circle cx="640" cy="470" r="22"/>
+  </g>
+  <g stroke="#F6CF5E" stroke-width="18" stroke-linecap="round">
+    <line x1="640" y1="400" x2="640" y2="418"/>
+    <line x1="640" y1="522" x2="640" y2="540"/>
+    <line x1="570" y1="470" x2="588" y2="470"/>
+    <line x1="692" y1="470" x2="710" y2="470"/>
+  </g>
+  <!-- défense -->
+  <path d="M318 470 C 285 478 262 500 258 530 C 285 512 310 505 338 503 Z" fill="#F6CF5E"/>
+  <!-- articulations des pattes -->
+  <g fill="#6B2F5A">
+    <rect x="425" y="655" width="74" height="10"/>
+    <rect x="525" y="655" width="74" height="10"/>
+    <rect x="628" y="655" width="74" height="10"/>
+    <rect x="722" y="655" width="70" height="10"/>
+  </g>
+  </g>
+</svg>
