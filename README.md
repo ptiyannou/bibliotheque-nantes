@@ -16,14 +16,14 @@ bibliothèque municipale de Nantes.
   retour avec alerte (retard, à rendre aujourd'hui, dans 3 jours…). Résumé sur
   l'écran d'accueil, tirer pour rafraîchir.
 - **Code-barres plein écran** : fond blanc, luminosité au maximum, numéro en
-  clair dessous (14 chiffres : « 0000 » + numéro de carte). À présenter au comptoir ou à l'automate de prêt.
+  clair dessous, au format ITF de la carte plastique. À présenter au comptoir ou à l'automate de prêt.
 
 ## Hypothèses à vérifier
 
 | Sujet | Hypothèse actuelle | Où la changer |
 |---|---|---|
 | Connexion au portail | Le compte lecteur tourne sur Portfolio 8 (InMédia), sans API publique. Les prêts viennent d'un appel `accountPage?type=loans`, une session par carte. **Les emprunts affichés sont fictifs** (`FakeLibraryService`). | `lib/main.dart`, `lib/data/library_service.dart` |
-| Format du code-barres | **Confirmé** : Code 128 de 14 chiffres, « 0000 » + les 10 chiffres de la carte. Autres formats proposés en secours. | `lib/models/barcode_format.dart`, `LibraryAccount.barcodeData` |
+| Format du code-barres | **Vérifié sur deux vraies cartes** : ITF (Interleaved 2 of 5) des 10 chiffres, sans chiffre de contrôle. C'est le format par défaut. Le Code 128 du site web (« 0000 » + 10 chiffres) est proposé en option, avec Code 39 et Codabar en secours. | `lib/models/barcode_format.dart` |
 | Numéro de carte | 10 chiffres. | `validateCardNumber` dans `lib/state/accounts_controller.dart` |
 
 Mots de passe spéciaux de la démo : `erreur` simule des identifiants refusés,

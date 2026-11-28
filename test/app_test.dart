@@ -59,8 +59,9 @@ void main() {
         ),
       );
       final widget = tester.widget<BarcodeWidget>(find.byType(BarcodeWidget));
-      expect(String.fromCharCodes(widget.data), '00001234567890');
-      expect(find.text('0000 1234 5678 90'), findsOneWidget);
+      expect(String.fromCharCodes(widget.data), '1234567890');
+      expect(widget.barcode.name, Barcode.itf().name);
+      expect(find.text('1234 5678 90'), findsOneWidget);
     },
   );
 }

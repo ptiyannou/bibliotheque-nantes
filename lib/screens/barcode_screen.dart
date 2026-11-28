@@ -111,7 +111,7 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
     );
   }
 
-  /// 00001234567890 -> « 0000 1234 5678 90 », plus lisible à recopier.
+  /// 1234567890 -> « 1234 5678 90 », plus lisible à recopier.
   static String _spaced(String number) {
     final buf = StringBuffer();
     for (var i = 0; i < number.length; i++) {

@@ -25,11 +25,8 @@ class LibraryAccount {
   /// Symbologie utilisée pour afficher le code-barres.
   final CardBarcodeFormat barcodeFormat;
 
-  /// Contenu du code-barres : « 0000 » suivi des 10 chiffres de la carte,
-  /// soit 14 chiffres (format confirmé sur le portail).
-  String get barcodeData => barcodeDataFor(cardNumber);
-
-  static String barcodeDataFor(String cardNumber) => '0000$cardNumber';
+  /// Contenu du code-barres, selon le format choisi.
+  String get barcodeData => barcodeFormat.dataFor(cardNumber);
 
   LibraryAccount copyWith({
     String? holderName,
