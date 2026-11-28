@@ -5,6 +5,7 @@ import '../data/library_service.dart';
 import '../models/barcode_format.dart';
 import '../models/library_account.dart';
 import '../models/loan.dart';
+import '../models/reservation.dart';
 
 /// État des emprunts d'un compte.
 sealed class LoansState {
@@ -23,9 +24,12 @@ class LoansLoading extends LoansState {
 }
 
 class LoansLoaded extends LoansState {
-  const LoansLoaded(this.loans, this.fetchedAt);
+  const LoansLoaded(this.loans, this.fetchedAt, {this.reservations});
   final List<Loan> loans;
   final DateTime fetchedAt;
+
+  /// Réservations en cours ; null si elles n'ont pas pu être lues.
+  final List<Reservation>? reservations;
 }
 
 class LoansError extends LoansState {
@@ -92,7 +96,13 @@ class AccountsController extends ChangeNotifier {
     _accounts = await _repository.loadAccounts();
     for (final a in _accounts) {
       final cached = await _repository.readCachedLoans(a.id);
-      if (cached != null) _loans[a.id] = LoansLoaded(cached.$1, cached.$2);
+      if (cached != null) {
+        _loans[a.id] = LoansLoaded(
+          cached.loans,
+          cached.fetchedAt,
+          reservations: cached.reservations,
+        );
+      }
     }
     _loaded = true;
     notifyListeners();
@@ -163,12 +173,23 @@ class AccountsController extends ChangeNotifier {
     try {
       final password = await _repository.readPassword(accountId);
       if (password == null) throw const InvalidCredentialsException();
-      final loans = await _service.fetchLoans(
+      final snap = await _service.fetchAccount(
         LibraryCredentials(cardNumber: account.cardNumber, password: password),
       );
       final now = DateTime.now();
-      _loans[accountId] = LoansLoaded(loans, now);
-      await _repository.writeCachedLoans(accountId, loans, now);
+      // Si les réservations n'ont pas pu être lues, on garde les dernières.
+      final reservations = snap.reservations ?? previous?.reservations;
+      _loans[accountId] = LoansLoaded(
+        snap.loans,
+        now,
+        reservations: reservations,
+      );
+      await _repository.writeCachedLoans(
+        accountId,
+        snap.loans,
+        now,
+        reservations: reservations,
+      );
     } on InvalidCredentialsException catch (e) {
       _loans[accountId] = LoansError(
         e.toString(),

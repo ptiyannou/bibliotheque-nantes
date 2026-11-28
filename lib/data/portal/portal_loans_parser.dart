@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../models/loan.dart';
+import '../../models/reservation.dart';
 
 /// Transforme la réponse JSON de `accountPage?type=loans` du portail
 /// Portfolio 8 en liste de [Loan].
@@ -170,4 +171,93 @@ DateTime? parsePortalDate(Object? v) {
   }
   final iso = DateTime.tryParse(s);
   return iso == null ? null : DateTime(iso.year, iso.month, iso.day);
+}
+
+/// Transforme la réponse de `accountPage?type=reservations` en liste de
+/// [Reservation]. Même enveloppe que les prêts (`items[].data`). Les noms
+/// de champs ne sont pas tous connus : on essaie les plus probables, et une
+/// réponse non vide mais illisible lève [FormatException].
+List<Reservation> parsePortalReservations(String body) {
+  final decoded = jsonDecode(body);
+  final items = _findKey(decoded, 'items');
+  final list = items is List
+      ? items.whereType<Map<String, dynamic>>().toList()
+      : const <Map<String, dynamic>>[];
+  final out = <Reservation>[];
+  for (final raw in list) {
+    final m = _unwrap(raw);
+    final title = _text(
+      m['title'] ?? m['titleDisplay'] ?? m['mainTitle'] ?? m['name'],
+    );
+    final status = _text(
+      m['statusDesc'] ??
+          m['statusLabel'] ??
+          m['resvStatus'] ??
+          m['holdStatus'] ??
+          m['availability'] ??
+          m['status'] ??
+          m['state'],
+    );
+    final holdUntil = parsePortalDate(
+      m['dateHoldForPickup'] ?? m['pickupDeadline'] ?? m['expiryDate'],
+    );
+    final ready = _isReady(m, status, holdUntil);
+    if (title == null && status == null && m['resvDate'] == null) continue;
+    out.add(
+      Reservation(
+        title: title ?? 'Titre non communiqué',
+        author: _text(m['author']),
+        branch: _text(m['pickupBranch'] ?? m['pickupLocation'] ?? m['branch']),
+        reservedOn: parsePortalDate(
+          m['resvDate'] ?? m['reservationDate'] ?? m['created'],
+        ),
+        position: _int(
+          m['rank'] ?? m['position'] ?? m['queuePosition'] ?? m['priority'],
+        ),
+        readyForPickup: ready,
+        pickupUntil: ready ? holdUntil : null,
+        status: status,
+      ),
+    );
+  }
+  if (list.isNotEmpty && out.isEmpty) {
+    throw FormatException(
+      'réservations illisibles (champs : ${_describe(_unwrap(list.first))})',
+    );
+  }
+  // Les documents à retirer d'abord.
+  out.sort((a, b) {
+    if (a.readyForPickup != b.readyForPickup) return a.readyForPickup ? -1 : 1;
+    return (a.position ?? 999).compareTo(b.position ?? 999);
+  });
+  return out;
+}
+
+int? _int(Object? v) {
+  if (v is int) return v;
+  if (v is String) return int.tryParse(v.trim());
+  return null;
+}
+
+/// Le document attend-il en médiathèque ? Le statut du site fait foi :
+/// « Pas encore disponible » contient « disponible », il faut donc d'abord
+/// écarter les formulations négatives.
+bool _isReady(Map<String, dynamic> m, String? status, DateTime? holdUntil) {
+  for (final k in const ['isAvailable', 'available', 'readyForPickup']) {
+    final v = m[k];
+    if (v is bool) return v;
+  }
+  if (status != null) {
+    final s = status.toLowerCase();
+    if (RegExp(
+      r'pas encore|non disponible|indisponible|en attente|en transit|en cours',
+    ).hasMatch(s)) {
+      return false;
+    }
+    if (RegExp(r'disponible|à retirer|a retirer|arrivé|en rayon réservé')
+        .hasMatch(s)) {
+      return true;
+    }
+  }
+  return holdUntil != null;
 }

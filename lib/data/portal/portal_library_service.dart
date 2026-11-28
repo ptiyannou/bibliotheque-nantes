@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../models/loan.dart';
+import '../../models/reservation.dart';
 import '../../screens/portal_sync_sheet.dart';
 import '../library_service.dart';
 
@@ -24,17 +24,17 @@ class PortalLibraryService implements LibraryService {
 
   @override
   Future<void> checkCredentials(LibraryCredentials credentials) async {
-    await fetchLoans(credentials);
+    await fetchAccount(credentials);
   }
 
   @override
-  Future<List<Loan>> fetchLoans(LibraryCredentials credentials) {
+  Future<AccountSnapshot> fetchAccount(LibraryCredentials credentials) {
     final run = _queue.then((_) => _open(credentials));
     _queue = run.then((_) {}, onError: (_) {});
     return run;
   }
 
-  Future<List<Loan>> _open(LibraryCredentials credentials) async {
+  Future<AccountSnapshot> _open(LibraryCredentials credentials) async {
     // Contexte sous le Navigator (celui du Navigator lui-même ne permet pas
     // d'ouvrir une feuille).
     final context = navigatorKey.currentState?.overlay?.context;
@@ -50,7 +50,7 @@ class PortalLibraryService implements LibraryService {
       builder: (_) => PortalSyncSheet(credentials: credentials),
     );
     return switch (result) {
-      PortalSyncLoans(:final loans) => loans,
+      PortalSyncLoans(:final snapshot) => snapshot,
       PortalSyncInvalidCredentials() =>
         throw const InvalidCredentialsException(),
       PortalSyncFailed(:final reason) => throw LibraryUnavailableException(

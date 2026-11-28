@@ -34,6 +34,7 @@ abstract final class PortalScripts {
     url = String(url || '');
     // Exactement type=loans : pas selfLoans, pnbAllLoans (numérique)…
     if (/accountPage/.test(url) && /[?&]type=loans(&|$)/.test(url)) return 'loans';
+    if (/accountPage/.test(url) && /[?&]type=reservations(&|$)/.test(url)) return 'resv';
     if (/authenticate/i.test(url)) return 'auth';
     return null;
   }
@@ -70,6 +71,15 @@ abstract final class PortalScripts {
     });
     return sendX.apply(this, arguments);
   };
+  // Le site signale une session perdue par un bandeau : on prévient l'appli.
+  var expiredSent = false;
+  setInterval(function () {
+    if (expiredSent || !document.body) return;
+    if (/session utilisateur a expir/i.test(document.body.innerText)) {
+      expiredSent = true;
+      send({ kind: 'expired' });
+    }
+  }, 700);
   send({ kind: 'ready' });
 })();
 ''';
@@ -97,6 +107,11 @@ abstract final class PortalScripts {
     var t = setInterval(function () {
       n++;
       var text = document.body ? document.body.innerText : '';
+      if (/session utilisateur a expir/i.test(text)) {
+        clearInterval(t);
+        BiblioBridge.postMessage(JSON.stringify({ kind: 'expired' }));
+        return;
+      }
       if (!document.getElementById('passwordField') &&
           text.indexOf(cred.u) >= 0) {
         clearInterval(t);
@@ -130,13 +145,66 @@ abstract final class PortalScripts {
 ''';
   }
 
-  /// Fait afficher la page des prêts par l'application du site, sans
-  /// recharger la page (le site appelle alors lui-même l'API des prêts).
-  static const showLoans =
+  static const reservationsPath = '/account/reservations';
+
+  /// Navigation interne du site (sans recharger la page, qui perdrait la
+  /// session). Repasser par « Mon compte » force le site à recharger la
+  /// liste si on est déjà sur la page.
+  static String goTo(String path) =>
       '''
 (function () {
-  history.pushState({}, '', '$loansPath');
-  window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+  function go(p) {
+    history.pushState({}, '', p);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+  }
+  if (location.pathname === '$path') {
+    go('/account');
+    setTimeout(function () { go('$path'); }, 600);
+  } else {
+    go('$path');
+  }
+})();
+''';
+
+  static final showLoans = goTo(loansPath);
+
+  /// Page des réservations : /account/reservations (confirmé). On
+  /// clique d'abord sur le lien du site qui y mène, sinon on y va par
+  /// l'adresse.
+  static final showReservations =
+      '''
+(function () {
+  var a = [].slice.call(document.querySelectorAll('a[href]')).filter(function (a) {
+    return /\\/account\\/[a-z]*reserv/i.test(a.getAttribute('href'));
+  })[0];
+  if (a) { a.click(); return; }
+  ${goTo(reservationsPath)}
+})();
+''';
+
+  /// Déconnexion par le bouton du site lui-même (lien ou bouton
+  /// « Déconnexion »), pour que la carte suivante parte d'une session propre
+  /// côté serveur. Pas de navigation forcée vers /logout : le site y répond
+  /// par une page « FORBIDDEN ». Si le bouton est introuvable, on ne fait
+  /// rien : la carte suivante efface de toute façon cookies et stockage.
+  static const logout = r'''
+(function () {
+  var els = [].slice.call(document.querySelectorAll('a, button'));
+  var el = els.filter(function (e) {
+    return /d[ée]connexion|se d[ée]connecter/i.test(e.innerText || e.textContent || '');
+  })[0] || els.filter(function (e) {
+    return /logout/i.test(e.getAttribute('href') || '');
+  })[0];
+  if (el) el.click();
+  return !!el;
+})();
+''';
+
+  /// Efface ce que le site garde dans la page (session, préférences).
+  static const clearStorage = '''
+(function () {
+  try { sessionStorage.clear(); } catch (e) {}
+  try { localStorage.clear(); } catch (e) {}
 })();
 ''';
 }

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'screens/home_screen.dart';
 import 'state/accounts_controller.dart';
+import 'theme.dart';
 
 class BibliothequeApp extends StatelessWidget {
   const BibliothequeApp({
@@ -30,15 +31,8 @@ class BibliothequeApp extends StatelessWidget {
         locale: const Locale('fr', 'FR'),
         supportedLocales: const [Locale('fr', 'FR')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00796B)),
-        ),
-        darkTheme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF00796B),
-            brightness: Brightness.dark,
-          ),
-        ),
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
         home: HomeScreen(demoMode: demoMode),
       ),
     );

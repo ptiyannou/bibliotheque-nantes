@@ -1,4 +1,4 @@
-import '../models/loan.dart';
+import '../models/reservation.dart';
 
 /// Identifiants de connexion au portail de la bibliothèque.
 class LibraryCredentials {
@@ -25,7 +25,7 @@ class LibraryCredentials {
 ///  - se connecter avec le numéro de carte et le mot de passe ;
 ///  - lever [InvalidCredentialsException] si les identifiants sont refusés ;
 ///  - lever [LibraryUnavailableException] en cas de problème réseau/portail ;
-///  - renvoyer la liste des emprunts en cours.
+///  - renvoyer les emprunts en cours et, si possible, les réservations.
 abstract interface class LibraryService {
   /// Vrai si l'appli peut rafraîchir toute seule au démarrage. Faux pour le
   /// vrai portail : la mise à jour ne se fait que quand on la demande.
@@ -34,8 +34,8 @@ abstract interface class LibraryService {
   /// Vérifie que les identifiants sont acceptés par le portail.
   Future<void> checkCredentials(LibraryCredentials credentials);
 
-  /// Renvoie les emprunts en cours de la carte.
-  Future<List<Loan>> fetchLoans(LibraryCredentials credentials);
+  /// Renvoie les emprunts en cours et les réservations de la carte.
+  Future<AccountSnapshot> fetchAccount(LibraryCredentials credentials);
 }
 
 /// Les identifiants ont été refusés par le portail.
