@@ -54,5 +54,8 @@ class LibraryUnavailableException implements Exception {
 
   @override
   String toString() =>
-      'Le portail de la bibliothèque est injoignable pour le moment.';
+      details != null && details!.startsWith('prêts illisibles')
+      ? 'Le site a répondu, mais l\'appli n\'a pas su lire les prêts '
+            '($details).'
+      : 'Le portail de la bibliothèque est injoignable pour le moment.';
 }

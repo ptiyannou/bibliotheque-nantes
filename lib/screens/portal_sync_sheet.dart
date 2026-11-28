@@ -152,6 +152,8 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
         }
         try {
           _finish(PortalSyncLoans(parsePortalLoans(body)));
+        } on FormatException catch (e) {
+          _finish(PortalSyncFailed(e.message));
         } catch (_) {
           _finish(const PortalSyncFailed('réponse illisible'));
         }

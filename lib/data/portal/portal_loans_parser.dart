@@ -10,16 +10,66 @@ import '../../models/loan.dart';
 /// date de retour), où qu'elle soit dans la réponse. Champs connus (étude du
 /// 2026-11-28) : title, author, isbn13, loanDate, returnDate (jj/mm/aaaa),
 /// isRenewable, branch.desc.
+///
+/// VÉRIFIÉ dans le code du site (2026-11-28) : la réponse a la forme
+/// `{items: [{data: {...champs du prêt...}}, ...]}` ; chaque prêt est donc
+/// sous `data`.
+///
+/// Lève [FormatException] si la réponse contient des éléments mais qu'aucun
+/// n'a pu être lu : mieux vaut une erreur visible qu'un faux « aucun
+/// emprunt ».
 List<Loan> parsePortalLoans(String body) {
   final decoded = jsonDecode(body);
-  final items = _findLoanList(decoded) ?? const [];
+  final items = _findItems(decoded);
   final loans = <Loan>[];
   for (final item in items) {
-    final loan = _parseLoan(item);
+    final loan = _parseLoan(_unwrap(item));
     if (loan != null) loans.add(loan);
+  }
+  if (items.isNotEmpty && loans.isEmpty) {
+    throw FormatException(
+      'prêts illisibles (champs : ${_describe(_unwrap(items.first))})',
+    );
   }
   loans.sort((a, b) => a.dueDate.compareTo(b.dueDate));
   return loans;
+}
+
+/// Fusionne `data` (et `resultItem.data` s'il existe) dans l'élément.
+Map<String, dynamic> _unwrap(Map<String, dynamic> item) {
+  final out = <String, dynamic>{...item};
+  final result = item['resultItem'];
+  if (result is Map<String, dynamic>) {
+    final rd = result['data'];
+    if (rd is Map<String, dynamic>) out.addAll(rd);
+  }
+  final data = item['data'];
+  if (data is Map<String, dynamic>) out.addAll(data);
+  return out;
+}
+
+/// Noms des champs seulement (jamais les valeurs), pour le diagnostic.
+String _describe(Map<String, dynamic> m) =>
+    (m.keys.toList()..sort()).take(30).join(', ');
+
+/// La liste « items » de la réponse, ou à défaut la première liste d'objets
+/// qui ressemblent à des prêts.
+List<Map<String, dynamic>> _findItems(Object? root) {
+  final items = _findKey(root, 'items');
+  if (items is List) return items.whereType<Map<String, dynamic>>().toList();
+  return _findLoanList(root) ?? const [];
+}
+
+Object? _findKey(Object? node, String key, [int depth = 0]) {
+  if (depth > 4) return null;
+  if (node is Map<String, dynamic>) {
+    if (node.containsKey(key)) return node[key];
+    for (final child in node.values) {
+      final found = _findKey(child, key, depth + 1);
+      if (found != null) return found;
+    }
+  }
+  return null;
 }
 
 List<Map<String, dynamic>>? _findLoanList(Object? node, [int depth = 0]) {
@@ -45,16 +95,19 @@ List<Map<String, dynamic>>? _findLoanList(Object? node, [int depth = 0]) {
   return null;
 }
 
-bool _looksLikeLoan(Map<String, dynamic> m) =>
-    _text(m['title']) != null &&
-    (m.containsKey('returnDate') || m.containsKey('dateDue'));
+bool _looksLikeLoan(Map<String, dynamic> m) {
+  final u = _unwrap(m);
+  return u.containsKey('returnDate') || u.containsKey('dateDue');
+}
 
 Loan? _parseLoan(Map<String, dynamic> m) {
-  final title = _text(m['title']);
   final due = parsePortalDate(m['returnDate'] ?? m['dateDue']);
-  if (title == null || due == null) return null;
+  if (due == null) return null;
+  final title = _text(
+    m['title'] ?? m['titleDisplay'] ?? m['mainTitle'] ?? m['name'],
+  );
   return Loan(
-    title: title,
+    title: title ?? 'Titre non communiqué',
     author: _text(m['author']),
     documentType: _text(m['materialType'] ?? m['docType'] ?? m['type']),
     branch: _text(m['branch']),

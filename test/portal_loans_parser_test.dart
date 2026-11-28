@@ -37,4 +37,25 @@ void main() {
     expect(parsePortalDate('20270105'), DateTime(2027, 1, 5));
     expect(parsePortalDate('n/a'), isNull);
   });
+
+  test('lit la forme réelle {items: [{data: {...}}]}', () {
+    const body = '''
+{"items": [
+  {"id": 1, "data": {"title": "Les Cahiers d'Esther", "author": "Riad Sattouf",
+    "documentNumber": "X1", "loanDate": "10/11/2026", "returnDate": "08/12/2026",
+    "isRenewable": true, "branch": {"branchCode": "FG", "desc": "Médiathèque Floresca Guépin"}}}
+], "totalCount": 1}''';
+    final loans = parsePortalLoans(body);
+    expect(loans, hasLength(1));
+    expect(loans.single.title, "Les Cahiers d'Esther");
+    expect(loans.single.branch, 'Médiathèque Floresca Guépin');
+    expect(loans.single.dueDate, DateTime(2026, 12, 8));
+  });
+
+  test('des éléments illisibles donnent une erreur, pas « aucun prêt »', () {
+    expect(
+      () => parsePortalLoans('{"items": [{"data": {"foo": 1}}]}'),
+      throwsFormatException,
+    );
+  });
 }

@@ -32,8 +32,8 @@ abstract final class PortalScripts {
   function kind(url) {
     seen(url);
     url = String(url || '');
-    if (/accountPage/.test(url) && /loans/i.test(url) &&
-        !/loanhistory|digital/i.test(url)) return 'loans';
+    // Exactement type=loans : pas selfLoans, pnbAllLoans (numérique)…
+    if (/accountPage/.test(url) && /[?&]type=loans(&|$)/.test(url)) return 'loans';
     if (/authenticate/i.test(url)) return 'auth';
     return null;
   }
