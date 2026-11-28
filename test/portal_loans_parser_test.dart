@@ -80,4 +80,15 @@ void main() {
   test('aucune réservation', () {
     expect(parsePortalReservations('{"items": []}'), isEmpty);
   });
+
+  test('« Pas encore disponible » n\'est pas « à retirer »', () {
+    const body = '''
+{"items": [{"data": {"title": "Quelques mots d'amour [BD]. 6", "author": "Béka",
+  "rank": 11, "resvDate": "28/11/2026", "status": "Pas encore disponible",
+  "dateHoldForPickup": "", "pickupBranch": {"desc": "Médiathèque Floresca Guépin"}}}]}''';
+    final r = parsePortalReservations(body).single;
+    expect(r.readyForPickup, isFalse);
+    expect(r.position, 11);
+    expect(r.status, 'Pas encore disponible');
+  });
 }

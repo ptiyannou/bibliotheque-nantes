@@ -240,9 +240,10 @@ class _ReservationTile extends StatelessWidget {
           ? 'À retirer avant le ${DateFormat('d MMM', 'fr_FR').format(r.pickupUntil!)}'
           : 'À retirer';
     } else if (r.position != null) {
-      state = r.position == 1
+      final rank = r.position == 1
           ? 'Prochain sur la liste'
           : '${r.position}e sur la liste';
+      state = r.status != null ? '${r.status} · $rank' : rank;
     } else {
       state = r.status ?? 'En attente';
     }

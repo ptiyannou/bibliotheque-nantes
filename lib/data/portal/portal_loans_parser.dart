@@ -189,19 +189,19 @@ List<Reservation> parsePortalReservations(String body) {
     final title = _text(
       m['title'] ?? m['titleDisplay'] ?? m['mainTitle'] ?? m['name'],
     );
-    final status = _text(m['status'] ?? m['statusDesc'] ?? m['state']);
+    final status = _text(
+      m['statusDesc'] ??
+          m['statusLabel'] ??
+          m['resvStatus'] ??
+          m['holdStatus'] ??
+          m['availability'] ??
+          m['status'] ??
+          m['state'],
+    );
     final holdUntil = parsePortalDate(
       m['dateHoldForPickup'] ?? m['pickupDeadline'] ?? m['expiryDate'],
     );
-    final ready =
-        m['isAvailable'] == true ||
-        m['readyForPickup'] == true ||
-        m['dateHoldForPickup'] != null ||
-        (status != null &&
-            RegExp(
-              r'dispon|retir|arriv',
-              caseSensitive: false,
-            ).hasMatch(status));
+    final ready = _isReady(m, status, holdUntil);
     if (title == null && status == null && m['resvDate'] == null) continue;
     out.add(
       Reservation(
@@ -237,4 +237,27 @@ int? _int(Object? v) {
   if (v is int) return v;
   if (v is String) return int.tryParse(v.trim());
   return null;
+}
+
+/// Le document attend-il en médiathèque ? Le statut du site fait foi :
+/// « Pas encore disponible » contient « disponible », il faut donc d'abord
+/// écarter les formulations négatives.
+bool _isReady(Map<String, dynamic> m, String? status, DateTime? holdUntil) {
+  for (final k in const ['isAvailable', 'available', 'readyForPickup']) {
+    final v = m[k];
+    if (v is bool) return v;
+  }
+  if (status != null) {
+    final s = status.toLowerCase();
+    if (RegExp(
+      r'pas encore|non disponible|indisponible|en attente|en transit|en cours',
+    ).hasMatch(s)) {
+      return false;
+    }
+    if (RegExp(r'disponible|à retirer|a retirer|arrivé|en rayon réservé')
+        .hasMatch(s)) {
+      return true;
+    }
+  }
+  return holdUntil != null;
 }

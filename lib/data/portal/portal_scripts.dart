@@ -168,9 +168,9 @@ abstract final class PortalScripts {
 
   static final showLoans = goTo(loansPath);
 
-  /// Le chemin exact de la page des réservations n'est pas vérifié : on
-  /// clique d'abord sur un lien du site qui y mène, sinon on y va par
-  /// l'adresse supposée.
+  /// Page des réservations : /account/reservations (confirmé). On
+  /// clique d'abord sur le lien du site qui y mène, sinon on y va par
+  /// l'adresse.
   static final showReservations =
       '''
 (function () {

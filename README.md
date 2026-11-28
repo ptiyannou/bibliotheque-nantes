@@ -45,7 +45,7 @@ lui-même ; si une vérification apparaît, on la fait dans la feuille.
 - Après chaque carte, l'appli se déconnecte du site et efface la session ;
   si le site annonce « session expirée », elle recommence une fois.
 - Page des réservations : l'appli clique sur le lien du site, ou à défaut
-  ouvre `/account/reservations` (chemin supposé, à confirmer).
+  ouvre `/account/reservations` (confirmé).
 
 Version de démo, avec des emprunts fictifs : `flutter run --dart-define=DEMO=true`.
 
