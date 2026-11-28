@@ -1,0 +1,36 @@
+/// Un document emprunté sur une carte.
+class Loan {
+  const Loan({
+    required this.title,
+    required this.dueDate,
+    this.author,
+    this.documentType,
+    this.branch,
+    this.renewable = false,
+  });
+
+  final String title;
+  final String? author;
+
+  /// Livre, BD, DVD, CD…
+  final String? documentType;
+
+  /// Bibliothèque où le document a été emprunté (ex. « Médiathèque Jacques Demy »).
+  final String? branch;
+
+  /// Date de retour prévue.
+  final DateTime dueDate;
+
+  /// Le document peut-il encore être prolongé ?
+  final bool renewable;
+
+  /// Nombre de jours avant la date de retour (négatif si en retard),
+  /// calculé par rapport à [today].
+  int daysLeft(DateTime today) {
+    final d0 = DateTime(today.year, today.month, today.day);
+    final d1 = DateTime(dueDate.year, dueDate.month, dueDate.day);
+    return d1.difference(d0).inDays;
+  }
+
+  bool isOverdue(DateTime today) => daysLeft(today) < 0;
+}
