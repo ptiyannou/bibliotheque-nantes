@@ -218,10 +218,13 @@ List<Reservation> parsePortalReservations(String body) {
           m['status'] ??
           m['state'],
     );
-    final holdUntil = parsePortalDate(
-      m['dateHoldForPickup'] ?? m['pickupDeadline'] ?? m['expiryDate'],
-    );
-    final ready = _isReady(m, status, holdUntil);
+    // VÉRIFIÉ dans les libellés du site (2026-12-03) : `expiryDate` =
+    // « Délai pour le retrait » (fin de la mise de côté), alors que
+    // `dateHoldForPickup` = « Date de mise de côté » (jour où le document
+    // a été mis de côté, celui du mail de disponibilité).
+    final holdUntil = parsePortalDate(m['expiryDate'] ?? m['pickupDeadline']);
+    final heldSince = parsePortalDate(m['dateHoldForPickup']);
+    final ready = _isReady(m, status, holdUntil ?? heldSince);
     if (title == null && status == null && m['resvDate'] == null) continue;
     out.add(
       Reservation(
@@ -236,6 +239,7 @@ List<Reservation> parsePortalReservations(String body) {
         ),
         readyForPickup: ready,
         pickupUntil: ready ? holdUntil : null,
+        heldSince: ready ? heldSince : null,
         status: status,
       ),
     );

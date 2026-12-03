@@ -83,10 +83,24 @@ void main() {
     expect(r, hasLength(2));
     expect(r.first.title, 'Le Voyage de Chihiro');
     expect(r.first.readyForPickup, isTrue);
-    expect(r.first.pickupUntil, DateTime(2026, 12, 5));
+    // Sans expiryDate, la date de mise de côté n'est pas une date limite.
+    expect(r.first.pickupUntil, isNull);
+    expect(r.first.heldSince, DateTime(2026, 12, 5));
     expect(r.last.position, 3);
     expect(r.last.readyForPickup, isFalse);
     expect(r.last.branch, 'Médiathèque Jacques Demy');
+  });
+
+  test('réservation disponible : fin de mise de côté = expiryDate', () {
+    const body = '''
+{"items": [{"data": {"title": "Jurassic mamie [BD] 16", "author": "Mr Tan",
+  "resvDate": "10/11/2026", "dateHoldForPickup": "03/12/2026",
+  "expiryDate": "17/12/2026", "status": "À votre disposition",
+  "pickupBranch": {"desc": "Médiathèque Floresca Guépin"}}}]}''';
+    final r = parsePortalReservations(body).single;
+    expect(r.readyForPickup, isTrue);
+    expect(r.pickupUntil, DateTime(2026, 12, 17));
+    expect(r.heldSince, DateTime(2026, 12, 3));
   });
 
   test('aucune réservation', () {

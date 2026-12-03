@@ -236,9 +236,14 @@ class _ReservationTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     final String state;
     if (r.readyForPickup) {
-      state = r.pickupUntil != null
-          ? 'À retirer avant le ${DateFormat('d MMM', 'fr_FR').format(r.pickupUntil!)}'
-          : 'À retirer';
+      final day = DateFormat('d MMM', 'fr_FR');
+      if (r.pickupUntil != null) {
+        state = 'À retirer jusqu\'au ${day.format(r.pickupUntil!)}';
+      } else if (r.heldSince != null) {
+        state = 'À retirer · mis de côté le ${day.format(r.heldSince!)}';
+      } else {
+        state = 'À retirer';
+      }
     } else if (r.position != null) {
       final rank = r.position == 1
           ? 'Prochain sur la liste'

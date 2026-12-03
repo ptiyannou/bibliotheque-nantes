@@ -10,6 +10,7 @@ class Reservation {
     this.position,
     this.readyForPickup = false,
     this.pickupUntil,
+    this.heldSince,
     this.status,
   });
 
@@ -31,6 +32,10 @@ class Reservation {
   /// Date limite pour venir le chercher, si le document est arrivé.
   final DateTime? pickupUntil;
 
+  /// Date à laquelle le document a été mis de côté (jour du mail de
+  /// disponibilité), si le document est arrivé.
+  final DateTime? heldSince;
+
   /// Statut tel que donné par le site (ex. « En transit »).
   final String? status;
 
@@ -42,6 +47,7 @@ class Reservation {
     'position': position,
     'readyForPickup': readyForPickup,
     'pickupUntil': pickupUntil?.toIso8601String(),
+    'heldSince': heldSince?.toIso8601String(),
     'status': status,
   };
 
@@ -53,6 +59,7 @@ class Reservation {
     position: json['position'] as int?,
     readyForPickup: json['readyForPickup'] as bool? ?? false,
     pickupUntil: _date(json['pickupUntil']),
+    heldSince: _date(json['heldSince']),
     status: json['status'] as String?,
   );
 
