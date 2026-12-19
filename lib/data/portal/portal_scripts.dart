@@ -35,6 +35,9 @@ abstract final class PortalScripts {
     // Exactement type=loans : pas selfLoans, pnbAllLoans (numérique)…
     if (/accountPage/.test(url) && /[?&]type=loans(&|$)/.test(url)) return 'loans';
     if (/accountPage/.test(url) && /[?&]type=reservations(&|$)/.test(url)) return 'resv';
+    // Fiches du catalogue que le site charge pour compléter les prêts et
+    // réservations (couverture, série) : il ne les met pas dans accountPage.
+    if (/resolveBySeqNo/.test(url)) return 'notices';
     if (/authenticate/i.test(url)) return 'auth';
     return null;
   }
