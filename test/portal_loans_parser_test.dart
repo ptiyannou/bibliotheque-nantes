@@ -117,4 +117,38 @@ void main() {
     expect(r.position, 11);
     expect(r.status, 'Pas encore disponible');
   });
+
+  test('série et couverture lues dans les fiches resolveBySeqNo', () {
+    const notices = '''
+{"resultSet": [{"id": [{"value": "p::usmarcdef_0001034157"}],
+  "title": [{"value": "La planète du singe [BD]. 3"}],
+  "imageSource_512": [{"value": "/in/rest/Thumb/image?id=p%3A%3Ausmarcdef_0001034157&isbn=9791034748068&size=512"}],
+  "zmatDisplay": [{"display": "Type de document", "value": "Bandes Dessinées"}],
+  "meta": {"relationSetLevel": [{"display": "Titre de série", "value": "Animal Jack ; 3"}]}}]}''';
+    final map = parsePortalNotices(notices);
+    expect(map.keys, ['p::usmarcdef_0001034157']);
+    const loansBody = '''
+{"items": [{"data": {"title": "La planète du singe [BD]. 3", "seqNo": 1034157,
+  "returnDate": "08/01/2027"}}]}''';
+    expect(portalNoticeIds(loansBody), {'p::usmarcdef_0001034157'});
+    final loan = parsePortalLoans(loansBody, notices: map).single;
+    expect(loan.title, 'La planète du singe');
+    expect(loan.series, 'Animal Jack · tome 3');
+    expect(loan.documentType, 'Bandes Dessinées');
+    expect(
+      loan.coverUrl,
+      startsWith(
+        'https://catalogue-bibliotheque.nantes.fr/in/rest/Thumb/image?',
+      ),
+    );
+  });
+
+  test('sans fiche, le titre garde son numéro mais perd « [BD] »', () {
+    expect(cleanTitle('Jurassic mamie [BD] 16', null), 'Jurassic mamie 16');
+    expect(
+      cleanTitle('Quelques mots d\'amour [BD]. 6', '6'),
+      'Quelques mots d\'amour',
+    );
+    expect(cleanTitle('Catch-22', '22'), 'Catch-22');
+  });
 }

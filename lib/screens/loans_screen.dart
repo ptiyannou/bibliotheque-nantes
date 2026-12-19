@@ -173,24 +173,13 @@ class _LoanTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (loan.coverUrl != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: Image.network(
-                  loan.coverUrl!,
-                  width: 56,
-                  height: 80,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const SizedBox(width: 56),
-                ),
-              ),
-              const SizedBox(width: 12),
-            ],
+            _Cover(url: loan.coverUrl, title: loan.title),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(loan.title, style: theme.textTheme.titleMedium),
+                  ..._titleLines(theme, loan.title, loan.series),
                   if (subtitle.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(subtitle, style: theme.textTheme.bodyMedium),
@@ -256,42 +245,133 @@ class _ReservationTile extends StatelessWidget {
       color: r.readyForPickup ? scheme.primaryContainer : null,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(r.title, style: theme.textTheme.titleMedium),
-            if (r.author != null) ...[
-              const SizedBox(height: 2),
-              Text(r.author!, style: theme.textTheme.bodyMedium),
-            ],
-            if (r.branch != null) ...[
-              const SizedBox(height: 2),
-              Text(r.branch!, style: theme.textTheme.bodySmall),
-            ],
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(
-                  r.readyForPickup
-                      ? Icons.inventory_2_outlined
-                      : Icons.schedule,
-                  size: 18,
-                  color: r.readyForPickup ? scheme.primary : null,
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    state,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: r.readyForPickup ? FontWeight.w600 : null,
-                    ),
+            _Cover(url: r.coverUrl, title: r.title),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ..._titleLines(theme, r.title, r.series),
+                  if (r.author != null) ...[
+                    const SizedBox(height: 2),
+                    Text(r.author!, style: theme.textTheme.bodyMedium),
+                  ],
+                  if (r.branch != null) ...[
+                    const SizedBox(height: 2),
+                    Text(r.branch!, style: theme.textTheme.bodySmall),
+                  ],
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        r.readyForPickup
+                            ? Icons.inventory_2_outlined
+                            : Icons.schedule,
+                        size: 18,
+                        color: r.readyForPickup ? scheme.primary : null,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          state,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: r.readyForPickup
+                                ? FontWeight.w600
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Série (petite ligne au-dessus) puis titre. Si le titre n'est que le nom
+/// de la série, on n'affiche que la série avec son numéro.
+List<Widget> _titleLines(ThemeData theme, String title, String? series) {
+  if (series == null) {
+    return [Text(title, style: theme.textTheme.titleMedium)];
+  }
+  if (series == title || series.startsWith('$title · ')) {
+    return [Text(series, style: theme.textTheme.titleMedium)];
+  }
+  return [
+    Text(
+      series,
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: theme.colorScheme.primary,
+      ),
+    ),
+    const SizedBox(height: 2),
+    Text(title, style: theme.textTheme.titleMedium),
+  ];
+}
+
+/// Vignette de couverture ; un toucher l'ouvre en grand.
+class _Cover extends StatelessWidget {
+  const _Cover({required this.url, required this.title});
+
+  final String? url;
+  final String title;
+
+  static const _w = 56.0;
+  static const _h = 80.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final placeholder = Container(
+      width: _w,
+      height: _h,
+      color: scheme.surfaceContainerHighest,
+      child: Icon(Icons.menu_book_outlined, color: scheme.onSurfaceVariant),
+    );
+    final image = url == null
+        ? placeholder
+        : Image.network(
+            url!,
+            width: _w,
+            height: _h,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => placeholder,
+            loadingBuilder: (_, child, progress) =>
+                progress == null ? child : placeholder,
+          );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: url == null
+          ? image
+          : InkWell(
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (context) => Dialog(
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Image.network(
+                      url!,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Couverture de $title',
+                      errorBuilder: (_, _, _) => const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text('Couverture indisponible'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              child: image,
+            ),
     );
   }
 }

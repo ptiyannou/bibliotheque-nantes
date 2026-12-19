@@ -19,12 +19,18 @@ import '../../models/reservation.dart';
 /// Lève [FormatException] si la réponse contient des éléments mais qu'aucun
 /// n'a pu être lu : mieux vaut une erreur visible qu'un faux « aucun
 /// emprunt ».
-List<Loan> parsePortalLoans(String body) {
+///
+/// [notices] : fiches du catalogue lues dans la réponse `resolveBySeqNo`
+/// (voir [parsePortalNotices]), pour la série et la couverture.
+List<Loan> parsePortalLoans(
+  String body, {
+  Map<String, PortalNotice> notices = const {},
+}) {
   final decoded = jsonDecode(body);
   final items = _findItems(decoded);
   final loans = <Loan>[];
   for (final item in items) {
-    final loan = _parseLoan(_unwrap(item));
+    final loan = _parseLoan(_unwrap(item), notices);
     if (loan != null) loans.add(loan);
   }
   if (items.isNotEmpty && loans.isEmpty) {
@@ -101,24 +107,167 @@ bool _looksLikeLoan(Map<String, dynamic> m) {
   return u.containsKey('returnDate') || u.containsKey('dateDue');
 }
 
-Loan? _parseLoan(Map<String, dynamic> m) {
+Loan? _parseLoan(Map<String, dynamic> m, Map<String, PortalNotice> notices) {
   final due = parsePortalDate(m['returnDate'] ?? m['dateDue']);
   if (due == null) return null;
-  final title = _text(
-    m['title'] ?? m['titleDisplay'] ?? m['mainTitle'] ?? m['name'],
-  );
+  final notice = notices[noticeIdOf(m)];
+  final rawTitle =
+      _text(m['title'] ?? m['titleDisplay'] ?? m['mainTitle'] ?? m['name']) ??
+      notice?.title;
   return Loan(
-    title: title ?? 'Titre non communiqué',
+    title: cleanTitle(rawTitle, notice?.seriesNumber) ?? 'Titre non communiqué',
     author: _text(m['author']),
-    documentType: _docType(m),
+    documentType: _docType(m) ?? notice?.documentType,
     branch: _text(m['branch']),
     loanDate: parsePortalDate(m['loanDate'] ?? m['dateIssued']),
     dueDate: due,
     renewable: m['isRenewable'] == true || m['renewable'] == true,
-    coverUrl: _url(
-      m['imageSource'] ?? m['coverUrl'] ?? m['cover'] ?? m['thumbnail'],
-    ),
+    coverUrl:
+        _url(
+          m['imageSource'] ?? m['coverUrl'] ?? m['cover'] ?? m['thumbnail'],
+        ) ??
+        notice?.coverUrl,
+    series: notice?.seriesLabel,
   );
+}
+
+/// Identifiants des fiches attendues pour une réponse `accountPage`
+/// (prêts ou réservations).
+Set<String> portalNoticeIds(String body) {
+  try {
+    final items = _findKey(jsonDecode(body), 'items');
+    if (items is! List) return const {};
+    return {
+      for (final i in items.whereType<Map<String, dynamic>>())
+        ?noticeIdOf(_unwrap(i)),
+    };
+  } catch (_) {
+    return const {};
+  }
+}
+
+/// Fiche du catalogue d'un document, telle que le site la charge pour
+/// enrichir les prêts et réservations (couverture, série…).
+class PortalNotice {
+  const PortalNotice({
+    this.title,
+    this.seriesName,
+    this.seriesNumber,
+    this.coverUrl,
+    this.documentType,
+  });
+
+  final String? title;
+
+  /// Nom de la série (ex. « Animal Jack »).
+  final String? seriesName;
+
+  /// Numéro dans la série (ex. « 3 »).
+  final String? seriesNumber;
+
+  final String? coverUrl;
+
+  /// Ex. « Bandes Dessinées ».
+  final String? documentType;
+
+  /// « Animal Jack · tome 3 », ou null sans série.
+  String? get seriesLabel {
+    if (seriesName == null) return null;
+    return seriesNumber == null
+        ? seriesName
+        : '$seriesName · tome $seriesNumber';
+  }
+}
+
+/// Identifiant de fiche d'un prêt ou d'une réservation, calculé comme le
+/// site : `p::usmarcdef_` + `seqNo` sur 10 chiffres, sinon + `bacNo`.
+/// VÉRIFIÉ dans le code du site (2026-12-19).
+String? noticeIdOf(Map<String, dynamic> m) {
+  final seq = m['seqNo'] ?? m['seq_no'];
+  if (seq != null && '$seq'.trim().isNotEmpty) {
+    return 'p::usmarcdef_${'$seq'.trim().padLeft(10, '0')}';
+  }
+  final bac = m['bacNo'];
+  if (bac != null && '$bac'.trim().isNotEmpty) {
+    return 'p::usmarcdef_${'$bac'.trim()}';
+  }
+  return null;
+}
+
+/// Lit la réponse `resolveBySeqNo` du site (même forme que la recherche :
+/// `{resultSet: [{id: [{value}], title: [{value}], imageSource_256: …,
+/// meta: {relationSetLevel: [{display: 'Titre de série', value:
+/// 'Animal Jack ; 3'}]}}]}`) et renvoie les fiches par identifiant.
+Map<String, PortalNotice> parsePortalNotices(String body) {
+  final decoded = jsonDecode(body);
+  final set = _findKey(decoded, 'resultSet');
+  final out = <String, PortalNotice>{};
+  if (set is! List) return out;
+  for (final r in set.whereType<Map<String, dynamic>>()) {
+    final id = _first(r['id']);
+    if (id == null) continue;
+    final meta = r['meta'];
+    String? series;
+    if (meta is Map<String, dynamic>) {
+      series = _first(meta['relationSetLevel']);
+      if (series == null) {
+        for (final v in meta.values) {
+          if (v is List &&
+              v.whereType<Map>().any(
+                (e) => '${e['display']}'.toLowerCase().contains('série'),
+              )) {
+            series = _first(v);
+            break;
+          }
+        }
+      }
+    }
+    final (name, number) = _splitSeries(series);
+    out[id] = PortalNotice(
+      title: _first(r['title']),
+      seriesName: name,
+      seriesNumber: number,
+      coverUrl: _url(
+        // Grande taille : la couverture s'ouvre aussi en plein écran.
+        _first(r['imageSource_512']) ??
+            _first(r['imageSource_256']) ??
+            _first(r['imageSource_128']),
+      ),
+      documentType: _first(r['zmatDisplay']),
+    );
+  }
+  return out;
+}
+
+/// Première valeur d'un champ de fiche (`[{value: …}]`).
+String? _first(Object? v) {
+  if (v is List && v.isNotEmpty) return _first(v.first);
+  if (v is Map) return _text(v['value']);
+  return _text(v);
+}
+
+/// « Animal Jack ; 3 » → (« Animal Jack », « 3 »).
+(String?, String?) _splitSeries(String? s) {
+  if (s == null) return (null, null);
+  final m = RegExp(r'^(.*?)\s*;\s*([0-9]+[A-Za-z]?)\s*$').firstMatch(s);
+  if (m == null) return (s.trim(), null);
+  final name = m.group(1)!.trim();
+  return (name.isEmpty ? null : name, m.group(2));
+}
+
+/// Retire du titre les mentions techniques comme « [BD] », et le numéro du
+/// tome en fin de titre quand il est déjà affiché avec la série
+/// (« La planète du singe [BD]. 3 » → « La planète du singe »).
+String? cleanTitle(String? title, String? seriesNumber) {
+  if (title == null) return null;
+  var t = title.replaceAll(RegExp(r'\s*\[[^\]]*\]'), '').trim();
+  if (seriesNumber != null) {
+    t = t
+        .replaceFirst(RegExp('[\\s.,;:]+${RegExp.escape(seriesNumber)}\$'), '')
+        .trim();
+  }
+  t = t.replaceFirst(RegExp(r'[\s.,;:]+$'), '').trim();
+  return t.isEmpty ? title.trim() : t;
 }
 
 /// Type de document (livre, DVD…). Le champ `type` de l'élément vaut
@@ -197,7 +346,10 @@ DateTime? parsePortalDate(Object? v) {
 /// [Reservation]. Même enveloppe que les prêts (`items[].data`). Les noms
 /// de champs ne sont pas tous connus : on essaie les plus probables, et une
 /// réponse non vide mais illisible lève [FormatException].
-List<Reservation> parsePortalReservations(String body) {
+List<Reservation> parsePortalReservations(
+  String body, {
+  Map<String, PortalNotice> notices = const {},
+}) {
   final decoded = jsonDecode(body);
   final items = _findKey(decoded, 'items');
   final list = items is List
@@ -206,9 +358,10 @@ List<Reservation> parsePortalReservations(String body) {
   final out = <Reservation>[];
   for (final raw in list) {
     final m = _unwrap(raw);
-    final title = _text(
-      m['title'] ?? m['titleDisplay'] ?? m['mainTitle'] ?? m['name'],
-    );
+    final notice = notices[noticeIdOf(m)];
+    final title =
+        _text(m['title'] ?? m['titleDisplay'] ?? m['mainTitle'] ?? m['name']) ??
+        notice?.title;
     final status = _text(
       m['statusDesc'] ??
           m['statusLabel'] ??
@@ -228,8 +381,11 @@ List<Reservation> parsePortalReservations(String body) {
     if (title == null && status == null && m['resvDate'] == null) continue;
     out.add(
       Reservation(
-        title: title ?? 'Titre non communiqué',
+        title:
+            cleanTitle(title, notice?.seriesNumber) ?? 'Titre non communiqué',
         author: _text(m['author']),
+        series: notice?.seriesLabel,
+        coverUrl: notice?.coverUrl,
         branch: _text(m['pickupBranch'] ?? m['pickupLocation'] ?? m['branch']),
         reservedOn: parsePortalDate(
           m['resvDate'] ?? m['reservationDate'] ?? m['created'],

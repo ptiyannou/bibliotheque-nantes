@@ -12,6 +12,8 @@ class Reservation {
     this.pickupUntil,
     this.heldSince,
     this.status,
+    this.series,
+    this.coverUrl,
   });
 
   final String title;
@@ -39,6 +41,12 @@ class Reservation {
   /// Statut tel que donné par le site (ex. « En transit »).
   final String? status;
 
+  /// Série du document (ex. « Animal Jack · tome 3 »), si connue.
+  final String? series;
+
+  /// Adresse de l'image de couverture, si connue.
+  final String? coverUrl;
+
   Map<String, dynamic> toJson() => {
     'title': title,
     'author': author,
@@ -49,6 +57,8 @@ class Reservation {
     'pickupUntil': pickupUntil?.toIso8601String(),
     'heldSince': heldSince?.toIso8601String(),
     'status': status,
+    'series': series,
+    'coverUrl': coverUrl,
   };
 
   factory Reservation.fromJson(Map<String, dynamic> json) => Reservation(
@@ -61,6 +71,8 @@ class Reservation {
     pickupUntil: _date(json['pickupUntil']),
     heldSince: _date(json['heldSince']),
     status: json['status'] as String?,
+    series: json['series'] as String?,
+    coverUrl: json['coverUrl'] as String?,
   );
 
   static DateTime? _date(Object? v) =>

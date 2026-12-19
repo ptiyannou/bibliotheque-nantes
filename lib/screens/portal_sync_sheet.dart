@@ -51,6 +51,11 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
   final List<String> _apiSeen = [];
 
   List<Loan>? _loans;
+  String? _loansBody;
+  String? _resvBody;
+
+  /// Fiches du catalogue (série, couverture) chargées par le site.
+  final Map<String, PortalNotice> _notices = {};
   Timer? _helpTimer;
   Timer? _stepTimer;
 
@@ -89,6 +94,9 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
     _stepTimer?.cancel();
     _step = _Step.login;
     _loans = null;
+    _loansBody = null;
+    _resvBody = null;
+    _notices.clear();
     // Chaque carte est un compte séparé : on repart d'une session vierge.
     await WebViewCookieManager().clearCookies();
     await _web.clearCache();
@@ -169,6 +177,7 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
         }
         try {
           _loans = parsePortalLoans(body);
+          _loansBody = body;
         } on FormatException catch (e) {
           _finish(PortalSyncFailed(e.message));
           return;
@@ -177,17 +186,17 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
           return;
         }
         _goReservations();
+      case 'notices':
+        if (status >= 400) return;
+        try {
+          _notices.addAll(parsePortalNotices(body));
+        } catch (_) {
+          // Sans fiches : pas de couverture ni de série, rien de plus.
+        }
       case 'resv':
         if (_loans == null || _step == _Step.logout) return;
-        List<Reservation>? resv;
-        if (status < 400) {
-          try {
-            resv = parsePortalReservations(body);
-          } catch (_) {
-            resv = null; // On garde les prêts, sans réservations.
-          }
-        }
-        _complete(resv);
+        _resvBody = status < 400 ? body : null;
+        _complete();
     }
   }
 
@@ -226,13 +235,35 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
         .catchError((Object _) {});
     _stepTimer?.cancel();
     // Si la page des réservations ne répond pas, on garde au moins les prêts.
-    _stepTimer = Timer(const Duration(seconds: 10), () => _complete(null));
+    _stepTimer = Timer(const Duration(seconds: 10), _complete);
   }
 
-  Future<void> _complete(List<Reservation>? reservations) async {
+  Future<void> _complete() async {
     if (_done || _loans == null || _step == _Step.logout) return;
     _stepTimer?.cancel();
     _step = _Step.logout; // affiché par _setStatus ci-dessous
+    _setStatus('Lecture des couvertures…');
+    // Le site charge les fiches (couverture, série) juste après la liste :
+    // on les attend un peu, sans bloquer si elles ne viennent pas.
+    final wanted = {
+      ...portalNoticeIds(_loansBody ?? ''),
+      ...portalNoticeIds(_resvBody ?? ''),
+    };
+    for (var i = 0; i < 15 && !_notices.keys.toSet().containsAll(wanted); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (_done) return;
+    }
+    final loans = _loansBody == null
+        ? _loans!
+        : parsePortalLoans(_loansBody!, notices: _notices);
+    List<Reservation>? reservations;
+    if (_resvBody != null) {
+      try {
+        reservations = parsePortalReservations(_resvBody!, notices: _notices);
+      } catch (_) {
+        reservations = null; // On garde les prêts, sans réservations.
+      }
+    }
     _setStatus('Emprunts lus, déconnexion…');
     // Se déconnecter proprement pour que la carte suivante parte de zéro.
     try {
@@ -242,7 +273,7 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
     } catch (_) {}
     _finish(
       PortalSyncLoans(
-        AccountSnapshot(loans: _loans!, reservations: reservations),
+        AccountSnapshot(loans: loans, reservations: reservations),
       ),
     );
   }
@@ -277,22 +308,32 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
     final theme = Theme.of(context);
     final height = MediaQuery.sizeOf(context).height;
     final diag = _apiSeen.map((p) => p.split('/').last).join(', ');
-    return SizedBox(
-      height: height * (_needsHelp ? 0.85 : 0.6),
+    // La page du site reste chargée (c'est elle qui se connecte), mais on ne
+    // la montre que si la connexion ne passe pas toute seule.
+    final showPage = _needsHelp && _step != _Step.logout;
+    final pageHeight = height * 0.85;
+    const headerHeight = 96.0;
+    final header = Material(
+      color: theme.colorScheme.surface,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
             leading: _needsHelp
                 ? Icon(Icons.info_outline, color: theme.colorScheme.primary)
-                : const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                : _step == _Step.logout
+                ? Icon(
+                    Icons.check_circle_outline,
+                    color: theme.colorScheme.primary,
+                  )
+                : const Icon(Icons.sync),
             title: Text('Carte ${widget.credentials.cardNumber}'),
             subtitle: Text(
               _needsHelp && diag.isNotEmpty
                   ? '$_status\n(Diagnostic : $diag)'
                   : _status,
+              maxLines: _needsHelp ? null : 2,
+              overflow: _needsHelp ? null : TextOverflow.ellipsis,
             ),
             trailing: IconButton(
               tooltip: 'Annuler',
@@ -300,29 +341,48 @@ class _PortalSyncSheetState extends State<PortalSyncSheet> {
               onPressed: () => Navigator.of(context).pop(),
             ),
           ),
-          const Divider(height: 1),
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                WebViewWidget(controller: _web),
-                // Les emprunts sont lus : la page du site n'a plus rien à
-                // montrer pendant la déconnexion.
-                if (_step == _Step.logout)
-                  ColoredBox(
-                    color: theme.colorScheme.surface,
-                    child: Center(
-                      child: Icon(
-                        Icons.check_circle_outline,
-                        size: 56,
-                        color: theme.colorScheme.primary,
+          if (!_needsHelp) const LinearProgressIndicator(minHeight: 2),
+        ],
+      ),
+    );
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        height: showPage
+            ? pageHeight
+            : headerHeight + MediaQuery.paddingOf(context).bottom,
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            // Toujours à sa vraie taille, même cachée sous l'en-tête, pour
+            // que le site s'affiche et se comporte normalement (une page
+            // hors de l'écran peut être mise en pause par le système).
+            Positioned(
+              left: 0,
+              right: 0,
+              top: showPage ? headerHeight : 0,
+              height: pageHeight - headerHeight,
+              child: WebViewWidget(controller: _web),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              // Replié : l'en-tête opaque couvre toute la feuille et la page.
+              bottom: showPage ? null : 0,
+              child: showPage
+                  ? Column(children: [header, const Divider(height: 1)])
+                  : ColoredBox(
+                      color: theme.colorScheme.surface,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: header,
                       ),
                     ),
-                  ),
-              ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

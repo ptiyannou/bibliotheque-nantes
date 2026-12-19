@@ -9,6 +9,7 @@ class Loan {
     this.renewable = false,
     this.loanDate,
     this.coverUrl,
+    this.series,
   });
 
   final String title;
@@ -25,6 +26,10 @@ class Loan {
 
   /// Adresse de l'image de couverture, si le portail en fournit une.
   final String? coverUrl;
+
+  /// Série du document, avec le numéro du tome si connu
+  /// (ex. « Animal Jack · tome 3 »).
+  final String? series;
 
   /// Date de retour prévue.
   final DateTime dueDate;
@@ -51,6 +56,7 @@ class Loan {
     'dueDate': dueDate.toIso8601String(),
     'renewable': renewable,
     'coverUrl': coverUrl,
+    'series': series,
   };
 
   factory Loan.fromJson(Map<String, dynamic> json) => Loan(
@@ -64,5 +70,6 @@ class Loan {
     dueDate: DateTime.parse(json['dueDate'] as String),
     renewable: json['renewable'] as bool? ?? false,
     coverUrl: json['coverUrl'] as String?,
+    series: json['series'] as String?,
   );
 }
